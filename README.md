@@ -172,6 +172,21 @@ Optional disposable Postgres on port 5433:
 docker compose up -d
 ```
 
+## Deploy to Vercel
+
+1. Import the repository in Vercel and set **Root Directory** to `web`. Vercel runs the `vercel-build` script, which applies pending migrations (`prisma migrate deploy`) before `next build`.
+2. Create two Postgres databases (for example Prisma Postgres): one for Production and one for Preview. Never point Preview at the production database, because every preview deploy runs migrations.
+3. Set environment variables per environment:
+
+| Variable | Production | Preview |
+| --- | --- | --- |
+| `DATABASE_URL` | Production database, plain `postgres://` connection string | Preview database |
+| `AUTH_SECRET` | `openssl rand -hex 32` | A different value |
+| `AUTH_URL` | `https://your-domain` | Leave unset; links use the deployment's own URL |
+| `MAILGUN_*`, `TWILIO_*` | As needed | Optional |
+
+Do not run the seed against production: it creates demo accounts with known passwords. Vercel's servers run on UTC, and the app works in each company's own time zone, so no time zone setting is needed. On Vercel, unconfigured MMS messages go to the function log, and the preview image is not kept.
+
 ## Stack
 
 - [Next.js](https://nextjs.org/) App Router and React

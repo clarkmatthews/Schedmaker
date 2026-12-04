@@ -1,5 +1,6 @@
 "use server";
 
+import { appBaseUrl } from "@/lib/app-url";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
@@ -19,7 +20,7 @@ import {
 import { ADMINISTRATOR_SYSTEM_KEY, defaultEmployeeRoleId, ensureDefaultRoles } from "@/lib/roles";
 
 function appUrl() {
-  return process.env.AUTH_URL ?? "http://localhost:3000";
+  return appBaseUrl();
 }
 
 async function getOrCreateUser(params: {

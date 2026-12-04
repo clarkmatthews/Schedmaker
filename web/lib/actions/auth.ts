@@ -1,5 +1,6 @@
 "use server";
 
+import { appBaseUrl } from "@/lib/app-url";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
 import { AuthError } from "next-auth";
@@ -19,7 +20,7 @@ const LOGIN_FAIL_MESSAGE =
   "Incorrect email or password, or the account is not activated.";
 
 function appUrl() {
-  return process.env.AUTH_URL ?? "http://localhost:3000";
+  return appBaseUrl();
 }
 
 function passwordTooShort(password: string) {

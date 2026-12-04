@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
+import { appBaseUrl } from "@/lib/app-url";
 import { listMenuCompanies } from "@/lib/permissions";
 import { AppShell } from "@/components/app/app-shell";
 import { AccountSettings } from "@/components/account/account-settings";
@@ -14,7 +15,7 @@ export default async function AccountPage() {
 
   const menuCompanies = await listMenuCompanies(session.user.id, session.user.support);
 
-  const base = process.env.AUTH_URL ?? "http://localhost:3000";
+  const base = appBaseUrl();
   const icalUrl = `${base}/api/ical/${user.id}?token=${user.icalToken}`;
 
   return (

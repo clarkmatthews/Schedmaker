@@ -1,6 +1,8 @@
 import { addHours, format } from "date-fns";
 import { mkdir, writeFile } from "fs/promises";
+import os from "os";
 import path from "path";
+import { appBaseUrl } from "@/lib/app-url";
 import { prisma } from "@/lib/db";
 import { mmsConfigReady, sendMms } from "@/lib/notifications/mms";
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "@/lib/secrets";
@@ -11,11 +13,10 @@ import {
 } from "@/lib/notifications/schedule-week";
 import { weeklySchedulePng } from "@/lib/notifications/weekly-schedule-image";
 
-function appBaseUrl() {
-  return process.env.AUTH_URL ?? "http://localhost:3000";
-}
-
 function mmsPreviewDir() {
+  // Vercel's filesystem is read-only except the temp folder, and files there
+  // do not outlive the request. The log line still shows the message.
+  if (process.env.VERCEL) return path.join(os.tmpdir(), "mms");
   return path.join(process.cwd(), "tmp", "mms");
 }
 
