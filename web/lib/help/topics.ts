@@ -17,7 +17,7 @@ export const HELP_TOPICS = {
   },
   generateWeek: {
     title: "Generate week",
-    body: "Fills this week with draft shifts from your staffing needs, shift shapes, hour limits, availability and labor rules. Published shifts, shifts you made or changed, and locked or past days are kept. Earlier generated drafts you have not touched are replaced. Needs nobody can cover become Unassigned shifts. Nothing is sent to staff until you publish.",
+    body: "Fills this week with draft shifts using AI, from your staffing needs, shift shapes, hour limits, availability and labor rules. An optimization engine picks the shifts, and the same rule checks as the calendar run on every one before it is saved. With the AI assistant on, you can also add requests in plain English and ask why a shift went to someone. Published shifts, shifts you made or changed, and locked or past days are kept. Earlier generated drafts you have not touched are replaced. Needs nobody can cover become Unassigned shifts. Nothing is sent to staff until you publish.",
   },
   scheduleToolbar: {
     title: "Schedule toolbar",

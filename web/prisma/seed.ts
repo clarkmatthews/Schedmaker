@@ -86,6 +86,8 @@ async function main() {
         mealRules: CA_MEAL_RULES,
         overtimeRules: CA_OVERTIME_RULES,
         minorRules: CA_MINOR_RULES,
+        // The AI assistant only runs when the server also has ANTHROPIC_API_KEY.
+        aiEnabled: true,
       },
     }));
 

@@ -432,7 +432,7 @@ export function CalendarShell({
                 ? [
                     {
                       label: "Generate week",
-                      hint: "Fill this week with draft shifts from staffing needs",
+                      hint: "Fill this week with draft shifts using AI",
                       icon: <Sparkles className="h-4 w-4" />,
                       onSelect: () => setGenerateOpen(true),
                     },
