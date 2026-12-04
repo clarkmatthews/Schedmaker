@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Copy, Printer, Sparkles, Trash2 } from "lucide-react";
 import { parseISO } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,6 @@ import {
 } from "@/lib/scheduling/zoned";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
-import { Select } from "@/components/ui/input";
 import { TimezoneClock } from "@/components/scheduling/timezone-clock";
 import {
   ShiftModal,
@@ -351,130 +351,120 @@ export function CalendarShell({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            className="w-24"
-            onClick={() => goTo(view, stepDate(view, date, -1, timezone))}
+      <div className="flex items-center gap-3 rounded-lg border border-border bg-white px-2 py-1.5">
+        <div className="flex shrink-0 items-center">
+          <IconButton label={view === "day" ? "Previous day" : "Previous week"} onClick={() => goTo(view, stepDate(view, date, -1, timezone))}>
+            <ChevronLeft className="h-4 w-4" />
+          </IconButton>
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-sm font-medium text-ink hover:bg-black/5"
+            onClick={() => goTo(view, new Date())}
           >
-            Previous
-          </Button>
-          <h1 className="min-w-48 text-center text-lg font-semibold">{label}</h1>
-          <Button
-            variant="outline"
-            className="w-24"
-            onClick={() => goTo(view, stepDate(view, date, 1, timezone))}
-          >
-            Next
-          </Button>
-          <TimezoneClock timezone={timezone} />
+            Today
+          </button>
+          <IconButton label={view === "day" ? "Next day" : "Next week"} onClick={() => goTo(view, stepDate(view, date, 1, timezone))}>
+            <ChevronRight className="h-4 w-4" />
+          </IconButton>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
-            <div className="grid grid-cols-2 rounded-md border border-border bg-white p-0.5">
-              <Button
-                variant={view === "week" ? "primary" : "ghost"}
-                className="w-full px-3 py-1.5"
-                onClick={() => goTo("week", date)}
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h1 className="truncate text-base font-semibold text-ink">{label}</h1>
+          <span className="hidden shrink-0 lg:inline">
+            <TimezoneClock timezone={timezone} />
+          </span>
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="Calendar view">
+            {(["week", "day"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={view === option}
+                className={`rounded px-2.5 py-1 text-sm font-medium ${view === option ? "bg-ink text-white" : "text-ink hover:bg-black/5"}`}
+                onClick={() => goTo(option, date)}
               >
-                Week
-              </Button>
-              <Button
-                variant={view === "day" ? "primary" : "ghost"}
-                className="w-full px-3 py-1.5"
-                onClick={() => goTo("day", date)}
-              >
-                Day
-              </Button>
-            </div>
-            <HelpTip topic="weekVsDay" />
+                {option === "week" ? "Week" : "Day"}
+              </button>
+            ))}
           </div>
-          <div className="flex items-center gap-1">
-            <Select
-              value={viewBy}
-              onChange={(event) => setViewBy(event.target.value as ViewBy)}
-              className="w-40"
+          <div className="flex rounded-md border border-border p-0.5" role="group" aria-label="Rows">
+            {(["employee", "job"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={viewBy === option}
+                title={option === "employee" ? "A row per person" : "A row per job"}
+                className={`rounded px-2.5 py-1 text-sm font-medium ${viewBy === option ? "bg-ink text-white" : "text-ink hover:bg-black/5"}`}
+                onClick={() => setViewBy(option)}
+              >
+                {option === "employee" ? "People" : "Jobs"}
+              </button>
+            ))}
+          </div>
+
+          {canEdit ? (
+            <Button
+              className="whitespace-nowrap px-3 py-1.5"
+              variant={allPublished ? "outline" : "primary"}
+              onClick={async () => {
+                if (
+                  !allPublished &&
+                  fairWorkweek &&
+                  isLatePublish(parseISO(rangeStartIso), fairWorkweek) &&
+                  !window.confirm(
+                    `Fair workweek rules for this location ask for ${fairWorkweek.advanceNoticeDays} days’ notice, and this ${periodName} starts sooner. Late schedules and later changes can owe predictability pay. Publish anyway?`,
+                  )
+                ) {
+                  return;
+                }
+                await bulkPublishShiftsAction(companyId, teamId, !allPublished, rangeStartIso, rangeEndIso);
+                router.refresh();
+              }}
             >
-              <option value="employee">View by employee</option>
-              <option value="job">View by job</option>
-            </Select>
-            <HelpTip topic="viewBy" />
-          </div>
-          {canEdit && view === "week" ? (
-            <div className="flex items-center gap-1">
-              <Button type="button" variant="outline" onClick={() => setGenerateOpen(true)}>
-                Generate week
-              </Button>
-              <HelpTip topic="generateWeek" />
-            </div>
+              {allPublished ? `Unpublish ${periodName}` : `Publish ${periodName}`}
+            </Button>
           ) : null}
-          {canEdit ? (
-            <div className="flex items-center gap-1">
-              <Button
-                variant={allPublished ? "outline" : "primary"}
-                onClick={async () => {
-                  if (
-                    !allPublished &&
-                    fairWorkweek &&
-                    isLatePublish(parseISO(rangeStartIso), fairWorkweek) &&
-                    !window.confirm(
-                      `Fair workweek rules for this location ask for ${fairWorkweek.advanceNoticeDays} days’ notice, and this ${view === "day" ? "day" : "week"} starts sooner. Late schedules and later changes can owe predictability pay. Publish anyway?`,
-                    )
-                  ) {
-                    return;
-                  }
-                  await bulkPublishShiftsAction(
-                    companyId,
-                    teamId,
-                    !allPublished,
-                    rangeStartIso,
-                    rangeEndIso,
-                  );
-                  router.refresh();
-                }}
-              >
-                {allPublished
-                  ? view === "day"
-                    ? "Unpublish day"
-                    : "Unpublish week"
-                  : view === "day"
-                    ? "Publish day"
-                    : "Publish week"}
-              </Button>
-              <HelpTip topic="publish" />
-            </div>
-          ) : null}
-          {canEdit ? (
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={rangeShifts.length === 0}
-                onClick={() => setClearOpen(true)}
-              >
-                {view === "day" ? "Clear day" : "Clear week"}
-              </Button>
-              <HelpTip topic="clearSchedule" />
-            </div>
-          ) : null}
-          {view === "week" ? (
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
+
+          <ToolbarMenu
+            items={[
+              ...(canEdit
+                ? [
+                    {
+                      label: "Generate week",
+                      hint: "Fill this week with draft shifts from staffing needs",
+                      icon: <Sparkles className="h-4 w-4" />,
+                      onSelect: () => setGenerateOpen(true),
+                    },
+                    {
+                      label: copyLastTitle,
+                      hint: "Replace these dates with last week’s shifts",
+                      icon: <Copy className="h-4 w-4" />,
+                      onSelect: () => setCopyConfirmOpen(true),
+                    },
+                    {
+                      label: view === "day" ? "Clear day" : "Clear week",
+                      hint: rangeShifts.length ? "Delete drafts, or all shifts, on these dates" : "Nothing to clear",
+                      icon: <Trash2 className="h-4 w-4" />,
+                      danger: true,
+                      disabled: rangeShifts.length === 0,
+                      onSelect: () => setClearOpen(true),
+                    },
+                  ]
+                : []),
+              {
+                label: "Print week",
+                hint: "Printer-friendly page in a new tab",
+                icon: <Printer className="h-4 w-4" />,
+                onSelect: () =>
                   window.open(
                     `/app/companies/${companyId}/teams/${teamId}/scheduling/print?date=${dateParam(date, timezone)}`,
                     "_blank",
-                  );
-                }}
-              >
-                Print week
-              </Button>
-              <HelpTip topic="printWeek" align="end" />
-            </div>
-          ) : null}
+                  ),
+              },
+            ]}
+          />
+          <HelpTip topic="scheduleToolbar" align="end" />
         </div>
       </div>
 
@@ -625,6 +615,97 @@ export function CalendarShell({
             <WhyThisShift companyId={companyId} teamId={teamId} shiftId={draft.shiftId} />
           ) : null}
         </ShiftModal>
+      ) : null}
+    </div>
+  );
+}
+
+function IconButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className="rounded-md p-1.5 text-ink hover:bg-black/5"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+type ToolbarItem = {
+  label: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+};
+
+/** The "More" menu: less frequent schedule actions in one place. */
+function ToolbarMenu({ items }: { items: ToolbarItem[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(event: PointerEvent) {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-sm font-medium text-ink hover:bg-black/5"
+        onClick={() => setOpen((value) => !value)}
+      >
+        More
+        <ChevronDown className="h-4 w-4" />
+      </button>
+      {open ? (
+        <div role="menu" className="absolute right-0 z-40 mt-1 w-72 rounded-lg border border-border bg-white p-1 shadow-lg">
+          {items.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              role="menuitem"
+              disabled={item.disabled}
+              className={`flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-50 ${item.danger ? "text-red-700" : "text-ink"}`}
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+            >
+              <span className="mt-0.5 shrink-0">{item.icon}</span>
+              <span>
+                <span className="block font-medium">{item.label}</span>
+                {item.hint ? <span className="block text-xs text-muted">{item.hint}</span> : null}
+              </span>
+            </button>
+          ))}
+        </div>
       ) : null}
     </div>
   );

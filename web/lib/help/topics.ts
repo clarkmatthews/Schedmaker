@@ -19,6 +19,10 @@ export const HELP_TOPICS = {
     title: "Generate week",
     body: "Fills this week with draft shifts from your staffing needs, shift shapes, hour limits, availability and labor rules. Published shifts, shifts you made or changed, and locked or past days are kept. Earlier generated drafts you have not touched are replaced. Needs nobody can cover become Unassigned shifts. Nothing is sent to staff until you publish.",
   },
+  scheduleToolbar: {
+    title: "Schedule toolbar",
+    body: "Arrows and Today move between weeks or days. Week shows seven days; Day shows one date as a timeline. People or Jobs picks a row per person or a row per position. Publish makes drafts visible to staff (Unpublish hides them again). More has Generate week, Copy last week, Clear, and Print week.",
+  },
   clearSchedule: {
     title: "Clear day or week",
     body: "Deletes this team's shifts on the day or week you are looking at. You can clear only the drafts, or everything including published shifts. People who lose a published future shift get an email. Shifts on locked days are kept. This cannot be undone.",
