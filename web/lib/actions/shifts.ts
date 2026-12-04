@@ -950,3 +950,67 @@ export async function bulkPublishShiftsAction(
     return { error: "Could not publish shifts." };
   }
 }
+
+/**
+ * Delete this team's shifts that start in the range (a day or a week). With
+ * `includePublished` false only drafts go. Shifts on locked days stay. People
+ * who lose a published future shift are told, as with a single delete.
+ */
+export async function clearShiftsAction(
+  companyId: string,
+  teamId: string,
+  startIso: string,
+  endIso: string,
+  includePublished: boolean,
+) {
+  try {
+    await requirePermission(companyId, "schedule", "edit");
+    await assertTeamInCompany(companyId, teamId);
+    const start = new Date(startIso);
+    const end = new Date(endIso);
+    if (
+      Number.isNaN(start.getTime()) ||
+      Number.isNaN(end.getTime()) ||
+      end <= start ||
+      end.getTime() - start.getTime() > 8 * 86_400_000
+    ) {
+      return { error: "Choose a day or a week to clear." };
+    }
+    const shifts = await prisma.shift.findMany({
+      where: {
+        teamId,
+        start: { gte: start, lt: end },
+        ...(includePublished ? {} : { published: false }),
+      },
+    });
+    const lock = await getScheduleLock(companyId);
+    const targets = shifts.filter(
+      (shift) => !isLockedScheduleDay(shiftDayKey(shift.start, lock.timezone), lock.today, lock.locked),
+    );
+    const skipped = shifts.length - targets.length;
+    if (targets.length) {
+      await prisma.shift.deleteMany({ where: { id: { in: targets.map((shift) => shift.id) } } });
+    }
+
+    const now = new Date();
+    const removedByUser = new Map<string, typeof targets>();
+    for (const shift of targets) {
+      if (shift.userId && shift.published && shift.start > now) {
+        const list = removedByUser.get(shift.userId) ?? [];
+        list.push(shift);
+        removedByUser.set(shift.userId, list);
+      }
+    }
+    for (const [userId, removed] of removedByUser) {
+      await notifyRemovedShifts(userId, removed);
+    }
+
+    revalidateScheduling(companyId, teamId);
+    return { ok: true as const, deleted: targets.length, skipped };
+  } catch (error) {
+    if (error instanceof ActionError || error instanceof Error) {
+      return { error: error.message };
+    }
+    return { error: "Could not clear shifts." };
+  }
+}

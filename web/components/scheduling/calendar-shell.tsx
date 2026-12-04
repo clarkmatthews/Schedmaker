@@ -6,6 +6,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import {
   bulkPublishShiftsAction,
+  clearShiftsAction,
   copyLastPeriodAction,
   copyShiftAction,
   createShiftsAction,
@@ -108,6 +109,33 @@ export function CalendarShell({
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
   const [copyPending, setCopyPending] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearPending, setClearPending] = useState(false);
+  const rangeShifts = shifts.filter((shift) => {
+    if (shift.external) return false;
+    const start = parseISO(shift.start).getTime();
+    return start >= parseISO(rangeStartIso).getTime() && start < parseISO(rangeEndIso).getTime();
+  });
+  const rangeDrafts = rangeShifts.filter((shift) => !shift.published).length;
+  const rangePublished = rangeShifts.length - rangeDrafts;
+  const periodName = view === "day" ? "day" : "week";
+
+  async function clearRange(includePublished: boolean) {
+    setClearPending(true);
+    const result = await clearShiftsAction(companyId, teamId, rangeStartIso, rangeEndIso, includePublished);
+    setClearPending(false);
+    setClearOpen(false);
+    if ("error" in result) {
+      setError(result.error ?? "Could not clear shifts.");
+      return;
+    }
+    setError(
+      result.skipped
+        ? `Cleared ${result.deleted} shift${result.deleted === 1 ? "" : "s"}. ${result.skipped} on locked days were kept.`
+        : null,
+    );
+    router.refresh();
+  }
 
   const allPublished = shifts.length > 0 && shifts.every((s) => s.published);
 
@@ -417,6 +445,19 @@ export function CalendarShell({
               <HelpTip topic="publish" />
             </div>
           ) : null}
+          {canEdit ? (
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={rangeShifts.length === 0}
+                onClick={() => setClearOpen(true)}
+              >
+                {view === "day" ? "Clear day" : "Clear week"}
+              </Button>
+              <HelpTip topic="clearSchedule" />
+            </div>
+          ) : null}
           {view === "week" ? (
             <div className="flex items-center gap-1">
               <Button
@@ -501,6 +542,43 @@ export function CalendarShell({
               <Button type="button" disabled={copyPending} onClick={confirmCopyLast}>
                 {copyPending ? "Copying…" : "Yes"}
               </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {clearOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md space-y-3 rounded-lg bg-white p-5 text-sm">
+            <p className="font-medium text-ink">
+              Clear this {periodName}? It has {rangeDrafts} draft shift{rangeDrafts === 1 ? "" : "s"}
+              {rangePublished ? ` and ${rangePublished} published shift${rangePublished === 1 ? "" : "s"}` : ""}.
+            </p>
+            <p className="text-muted">
+              Deleted shifts cannot be brought back. Shifts on locked days are kept.
+              {rangePublished
+                ? " Clearing published shifts emails the people who lose a future shift."
+                : ""}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="ghost" disabled={clearPending} onClick={() => setClearOpen(false)}>
+                Cancel
+              </Button>
+              {rangeDrafts ? (
+                <Button
+                  type="button"
+                  variant={rangePublished ? "outline" : "danger"}
+                  disabled={clearPending}
+                  onClick={() => clearRange(false)}
+                >
+                  {clearPending ? "Clearing…" : `Clear ${rangeDrafts} draft${rangeDrafts === 1 ? "" : "s"}`}
+                </Button>
+              ) : null}
+              {rangePublished ? (
+                <Button type="button" variant="danger" disabled={clearPending} onClick={() => clearRange(true)}>
+                  {clearPending ? "Clearing…" : `Clear all ${rangeShifts.length}`}
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>

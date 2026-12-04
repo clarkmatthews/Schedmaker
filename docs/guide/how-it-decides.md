@@ -18,6 +18,10 @@ Copy last week (or copy the same weekday) **deletes** the target day or week, th
 
 Copied shifts skip deactivated people. Jobs that were archived are cleared off the copies.
 
+## Clear day or week
+
+**Clear day** or **Clear week** deletes this team's shifts on the dates you are looking at. You choose between clearing only the drafts, or everything including published shifts. People who lose a published future shift get the same email as for a single delete. Shifts on locked days are kept. There is no undo.
+
 ## Draft vs published
 
 | | Managers (Scheduling Edit) | Employees (Scheduling View) |

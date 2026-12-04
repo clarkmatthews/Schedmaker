@@ -19,6 +19,10 @@ export const HELP_TOPICS = {
     title: "Generate week",
     body: "Fills this week with draft shifts from your staffing needs, shift shapes, hour limits, availability and labor rules. Published shifts, shifts you made or changed, and locked or past days are kept. Earlier generated drafts you have not touched are replaced. Needs nobody can cover become Unassigned shifts. Nothing is sent to staff until you publish.",
   },
+  clearSchedule: {
+    title: "Clear day or week",
+    body: "Deletes this team's shifts on the day or week you are looking at. You can clear only the drafts, or everything including published shifts. People who lose a published future shift get an email. Shifts on locked days are kept. This cannot be undone.",
+  },
   staffingRows: {
     title: "Staffing needed",
     body: "One row per job with a staffing need, from Company settings → Staffing and shifts. Day view shows scheduled/needed people for each hour; week view shows how many person-hours are still short each day. A shift counts for an hour when it covers the whole hour. Unassigned shifts do not count.",
