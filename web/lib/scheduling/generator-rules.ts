@@ -12,11 +12,24 @@ export type ShiftLengthRules = {
   minHours: number;
   /** Longest shift the generator may create, in hours. */
   maxHours: number;
+  /**
+   * Soft goal: shifts up to this many hours are preferred. Longer ones (up to
+   * maxHours) are used only when a staffing need would otherwise go uncovered.
+   * Null = no preference.
+   */
+  preferredMaxHours: number | null;
+  /**
+   * Soft goal: keep each person at or under this many hours a week. People
+   * with their own preferred weekly hours use those instead. Null = none.
+   */
+  weeklyTargetHours: number | null;
 };
 
 export const DEFAULT_SHIFT_LENGTH_RULES: ShiftLengthRules = {
   minHours: 4,
   maxHours: 10,
+  preferredMaxHours: 8,
+  weeklyTargetHours: 35,
 };
 
 export type FairWorkweekRules = {
@@ -50,7 +63,18 @@ export function parseShiftLengthRules(value: unknown): ShiftLengthRules {
   const raw = value as Record<string, unknown>;
   const minHours = clamp(asNumber(raw.minHours, DEFAULT_SHIFT_LENGTH_RULES.minHours), 0.25, 23);
   const maxHours = clamp(asNumber(raw.maxHours, DEFAULT_SHIFT_LENGTH_RULES.maxHours), minHours, 23);
-  return { minHours, maxHours };
+  const optional = (value: unknown, fallback: number | null, min: number, max: number) => {
+    if (value === undefined) return fallback;
+    if (value === null || value === "" || Number(value) <= 0) return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? clamp(n, min, max) : fallback;
+  };
+  return {
+    minHours,
+    maxHours,
+    preferredMaxHours: optional(raw.preferredMaxHours, DEFAULT_SHIFT_LENGTH_RULES.preferredMaxHours, minHours, maxHours),
+    weeklyTargetHours: optional(raw.weeklyTargetHours, DEFAULT_SHIFT_LENGTH_RULES.weeklyTargetHours, 1, 80),
+  };
 }
 
 export function parseFairWorkweekRules(value: unknown): FairWorkweekRules {

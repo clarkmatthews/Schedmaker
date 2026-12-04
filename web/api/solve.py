@@ -9,7 +9,8 @@ checks every shift that comes back. This file only chooses shifts:
   between consecutive days;
 * soft goals, in order of weight: cover the staffing need, keep requested
   shifts, keep cost and overtime down, reach minimum then preferred hours,
-  prefer shift shapes and primary jobs, avoid extra people.
+  stay within the preferred shift length and weekly hours target, prefer shift
+  shapes and primary jobs, avoid extra people. Soft goals give way to coverage.
 
 POST /api/solve with header x-solver-secret and the JSON input.
 GET  /api/solve runs a small built-in example (no secret, fixed size).
@@ -37,6 +38,8 @@ WEIGHTS = {
     "non_shape": 30,  # a shift that is not one of the saved shapes
     "non_primary": 40,  # not the person's primary job
     "over_per_hour": 20,  # more people than the need
+    "long_shift_per_slot": 150,  # paid time past the preferred longest shift
+    "over_target_per_slot": 100,  # weekly time past the weekly hours target
     # cost: pay rate x paid hours, in dimes; overtime adds half the rate
 }
 
@@ -176,6 +179,7 @@ def solve(data):
     shapes_exist = bool(data.get("shapes"))
     overtime = data.get("overtime") or {}
     min_rest = int(data.get("minRestSlots") or 0)
+    preferred_len = int(data.get("preferredShiftSlots") or 0)
 
     model = cp_model.CpModel()
     x = [model.NewBoolVar(f"x{i}") for i in range(len(candidates))]
@@ -222,6 +226,11 @@ def solve(data):
             short = model.NewIntVar(0, int(minimum), f"short{e}")
             model.Add(short >= int(minimum) - total)
             objective.append(WEIGHTS["min_short_per_slot"] * short)
+        target = employee.get("targetSlots")
+        if target:
+            over_target = model.NewIntVar(0, horizon, f"tgt{e}")
+            model.Add(over_target >= total - int(target))
+            objective.append(WEIGHTS["over_target_per_slot"] * over_target)
         preferred = employee.get("prefSlots")
         if preferred:
             dev = model.NewIntVar(0, horizon + int(preferred), f"dev{e}")
@@ -238,6 +247,8 @@ def solve(data):
     # Per shift: pay, daily overtime, shape and job preferences, requests.
     for i, c in enumerate(candidates):
         cost = round(c["rate"] * c["paid"] / SLOTS_PER_HOUR / 10)
+        if preferred_len and c["paid"] > preferred_len:
+            cost += WEIGHTS["long_shift_per_slot"] * (c["paid"] - preferred_len)
         if daily_after is not None and c["paid"] > int(daily_after):
             cost += round(c["rate"] / 2 * (c["paid"] - int(daily_after)) / SLOTS_PER_HOUR / 10)
         if shapes_exist and c["shape"] is None:

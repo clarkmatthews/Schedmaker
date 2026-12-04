@@ -44,6 +44,8 @@ export type RunSummary = {
   warnings: string[];
   noStaffing: boolean;
   noPeople: boolean;
+  /** Where the generator went past a soft goal (shift length, weekly target). */
+  softNotes?: string[];
 };
 
 function iso(shift: { start: Date; stop: Date; breaks: { start: Date; stop: Date }[] }) {
@@ -215,6 +217,24 @@ export function checkSolverResult(ctx: GeneratorContext, result: SolverResult) {
     }
   }
   const round = (value: number) => Math.round(value * 100) / 100;
+  const softNotes: string[] = [];
+  const preferredLength = ctx.lengths.preferredMaxHours;
+  if (preferredLength != null) {
+    const long = shifts.filter((shift) => shift.userId && onClockMs(iso(shift)) / 3_600_000 > preferredLength + 1e-6);
+    if (long.length) {
+      softNotes.push(
+        `${long.length} shift${long.length === 1 ? " is" : "s are"} longer than the preferred ${preferredLength} hours, to cover staffing needs nobody else could.`,
+      );
+    }
+  }
+  for (const employee of ctx.employees) {
+    if (employee.targetHours == null) continue;
+    const hours =
+      weekShifts.filter((shift) => shift.userId === employee.id).reduce((sum, shift) => sum + onClockMs(shift), 0) / 3_600_000;
+    if (hours > employee.targetHours + 1e-6) {
+      softNotes.push(`${employee.name}: ${round(hours)} hours, above the ${employee.targetHours}-hour weekly target.`);
+    }
+  }
   const summary: RunSummary = {
     status: result.status,
     assignedCount: shifts.filter((shift) => shift.userId).length,
@@ -230,6 +250,7 @@ export function checkSolverResult(ctx: GeneratorContext, result: SolverResult) {
     warnings: warnings.slice(0, 30),
     noStaffing: [...ctx.needs.values()].every((byJob) => Object.keys(byJob).length === 0),
     noPeople: ctx.employees.length === 0,
+    softNotes,
   };
   return { shifts, summary };
 }

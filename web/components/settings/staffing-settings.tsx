@@ -371,6 +371,12 @@ function ShiftShapes({
   const [shapes, setShapes] = useState<ShiftShapeView[]>(initialShapes);
   const [minHours, setMinHours] = useState(String(initialLengths.minHours));
   const [maxHours, setMaxHours] = useState(String(initialLengths.maxHours));
+  const [preferredMaxHours, setPreferredMaxHours] = useState(
+    initialLengths.preferredMaxHours == null ? "" : String(initialLengths.preferredMaxHours),
+  );
+  const [weeklyTargetHours, setWeeklyTargetHours] = useState(
+    initialLengths.weeklyTargetHours == null ? "" : String(initialLengths.weeklyTargetHours),
+  );
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -401,7 +407,12 @@ function ShiftShapes({
 
   async function save() {
     setPending(true);
-    const lengths = { minHours: Number(minHours), maxHours: Number(maxHours) };
+    const lengths = {
+      minHours: Number(minHours),
+      maxHours: Number(maxHours),
+      preferredMaxHours: preferredMaxHours.trim() ? Number(preferredMaxHours) : null,
+      weeklyTargetHours: weeklyTargetHours.trim() ? Number(weeklyTargetHours) : null,
+    };
     if (!(lengths.minHours > 0) || !(lengths.maxHours >= lengths.minHours) || lengths.maxHours > 23) {
       setPending(false);
       setError("Shift lengths need a minimum above 0 and a maximum between that and 23 hours.");
@@ -461,6 +472,55 @@ function ShiftShapes({
             }}
           />
         </div>
+      </div>
+
+      <div className="max-w-xl space-y-2">
+        <div>
+          <p className="text-sm font-medium text-ink">Soft goals</p>
+          <p className="text-sm text-muted">
+            The generator aims for these but goes past them when a staffing need would otherwise
+            go uncovered. The run result lists every time it did. Leave a box empty to turn that
+            goal off.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label htmlFor="shiftPreferredMaxHours">Preferred longest shift (hours)</Label>
+            <Input
+              id="shiftPreferredMaxHours"
+              type="number"
+              min={0.25}
+              max={23}
+              step={0.25}
+              placeholder="Off"
+              value={preferredMaxHours}
+              onChange={(event) => {
+                setPreferredMaxHours(event.target.value);
+                setMessage(null);
+              }}
+            />
+          </div>
+          <div>
+            <Label htmlFor="shiftWeeklyTargetHours">Weekly hours target</Label>
+            <Input
+              id="shiftWeeklyTargetHours"
+              type="number"
+              min={1}
+              max={80}
+              step={0.5}
+              placeholder="Off"
+              value={weeklyTargetHours}
+              onChange={(event) => {
+                setWeeklyTargetHours(event.target.value);
+                setMessage(null);
+              }}
+            />
+          </div>
+        </div>
+        <p className="text-xs text-muted">
+          The weekly target applies to people without their own preferred weekly hours on the
+          Employees page. Each person&apos;s maximum weekly hours stays a hard limit.
+        </p>
       </div>
 
       <div className="space-y-3">

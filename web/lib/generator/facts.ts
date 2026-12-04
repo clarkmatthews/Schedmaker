@@ -69,6 +69,12 @@ export function buildShiftFacts(ctx: GeneratorContext, shifts: PlannedShift[]) {
           ? `No saved shift shape fit, so the times follow the staffing need.`
           : `The times follow the staffing need (no shift shapes are saved).`,
     );
+    const preferredLength = ctx.lengths.preferredMaxHours;
+    if (preferredLength != null && onClockHours(shift) > preferredLength + 1e-6) {
+      lines.push(
+        `At ${hours(onClockHours(shift))} hours on the clock this is longer than the preferred ${hours(preferredLength)} hours; a shorter shift would have left part of the need uncovered.`,
+      );
+    }
     const ownJob = employee.jobs.find((item) => item.id === shift.jobId);
     lines.push(
       ownJob?.primary
@@ -80,6 +86,7 @@ export function buildShiftFacts(ctx: GeneratorContext, shifts: PlannedShift[]) {
       employee.preferredHours != null ? `preferred ${hours(employee.preferredHours)}` : null,
       employee.minHours != null ? `minimum ${hours(employee.minHours)}` : null,
       employee.maxHours != null ? `maximum ${hours(employee.maxHours)}` : null,
+      employee.targetHours != null ? `company target ${hours(employee.targetHours)}` : null,
     ].filter(Boolean);
     lines.push(
       `With this shift ${employee.name} has ${hours(total)} hours this week${limits.length ? ` (${limits.join(", ")})` : " (no weekly limits set)"}.`,

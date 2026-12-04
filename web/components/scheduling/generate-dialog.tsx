@@ -60,6 +60,16 @@ function SummaryView({ summary }: { summary: RunSummary }) {
           </ul>
         </div>
       ) : null}
+      {summary.softNotes?.length ? (
+        <div className="rounded border border-border bg-neutral-50 p-2 text-ink">
+          <p className="font-medium">Went past soft goals:</p>
+          <ul className="list-disc pl-5">
+            {summary.softNotes.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {summary.warnings.length ? (
         <div className="rounded border border-amber-200 bg-amber-50 p-2 text-amber-800">
           <p className="font-medium">Warning marks to review:</p>

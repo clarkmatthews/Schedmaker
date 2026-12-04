@@ -92,7 +92,9 @@ Minor warnings need a birth date on the person’s account.
 - Minors: the minor rules' earliest start, latest end, and daily and weekly hours.
 - When Fair workweek rules are on, the minimum rest between shifts, also across other teams and restaurants.
 
-**Goals, most important first.** Cover every staffing need; give requested shifts; keep pay and overtime down; reach each person's minimum weekly hours, then get close to their preferred hours; use the saved shift shapes; use people's primary jobs; avoid more people than the need.
+**Goals, most important first.** Cover every staffing need; give requested shifts; keep shifts within the preferred longest shift and people within the weekly hours target; keep pay and overtime down; reach each person's minimum weekly hours, then get close to their preferred hours; use the saved shift shapes; use people's primary jobs; avoid more people than the need.
+
+**Soft goals** (Company settings → Staffing and shifts) are the preferred longest shift (8 hours on the clock by default) and the weekly hours target (35 by default). The generator only goes past them when a staffing need would otherwise go uncovered, and the result lists each time it did. The weekly target applies to people without their own preferred weekly hours, and never pushes anyone below their own minimum. The longest shift and each person's maximum weekly hours stay hard limits.
 
 **Meal breaks.** Each generated shift gets the meal breaks the meal rules require, placed to start in time. Coverage while someone is on a break is not counted yet.
 

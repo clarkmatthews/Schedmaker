@@ -41,6 +41,7 @@ Schedule window and open hours are not the same thing. You might allow a 6:00 AM
 What the schedule generator aims at. Saving here does not change any shifts.
 
 - **Staffing needs**: pick a team and a weekday, then enter how many people each job needs in each hour (company time). The hours shown follow the assigned hours template. Tick other weekdays under **Also save this grid to** to copy the same grid to them.
+- **Soft goals**: the preferred longest shift (8 hours on the clock by default) and a weekly hours target (35 by default). The generator stays within them unless a staffing need would otherwise go uncovered, and lists each time it went past one. The target applies to people without their own preferred weekly hours. Leave a box empty to turn that goal off.
 - **Shift shapes and lengths**: the shortest and longest shift to create, and your usual shifts (for example Open 6:00 AM–2:00 PM, Close 4:00 PM–12:00 AM). An end time earlier than the start means the shift ends the next day. Limit a shape to certain days or jobs, or leave them blank for any.
 
 - **Requests**: the time off, hour limits, requested shifts and staffing changes that **Generate week** follows, from today on. Managers add them from the Generate week dialog. **Remove** stops the generator from following one.

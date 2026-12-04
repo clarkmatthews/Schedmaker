@@ -38,6 +38,8 @@ export type SolverInput = {
   shapes: { id: string; name: string; startSlot: number; endSlot: number; jobIds: string[]; dayIndexes: number[] | null }[];
   minShiftSlots: number;
   maxShiftSlots: number;
+  /** Soft: on-clock slots a shift should stay within. */
+  preferredShiftSlots: number | null;
   mealDeductions: [number, number][];
   overtime: { enabled: boolean; dailyAfterSlots: number; weeklyAfterSlots: number };
   minRestSlots: number;
@@ -48,6 +50,8 @@ export type SolverInput = {
     minSlots: number | null;
     prefSlots: number | null;
     maxSlots: number | null;
+    /** Soft: weekly slots to stay at or under (company target, when no preferred hours). */
+    targetSlots: number | null;
     days: { index: number; allowed: [number, number][]; maxShiftSlots: number }[];
     fixed: { dayIndex: number; startSlot: number; endSlot: number; jobId: string | null }[];
   }[];
@@ -79,6 +83,8 @@ export type EmployeeContext = {
   minHours: number | null;
   preferredHours: number | null;
   maxHours: number | null;
+  /** Company weekly hours target, when the person has no preferred hours. */
+  targetHours: number | null;
   /** On-clock hours this week from shifts the generator keeps. */
   keptHours: number;
   /** Per day key: the reason the whole day is out, if it is. */
@@ -392,6 +398,11 @@ export async function buildGeneratorContext(
       minHours,
       preferredHours,
       maxHours,
+      // A person's own minimum wins over the company target.
+      targetHours:
+        preferredHours == null && lengths.weeklyTargetHours != null
+          ? Math.max(lengths.weeklyTargetHours, minHours ?? 0)
+          : null,
       keptHours: keptMs / 3_600_000,
       dayBlocked: new Map(),
       blocked: new Map(),
@@ -491,6 +502,7 @@ export async function buildGeneratorContext(
       minSlots: toSlots(minHours),
       prefSlots: toSlots(preferredHours),
       maxSlots: toSlots(maxHours),
+      targetSlots: toSlots(context.targetHours),
       days: solverDays,
       fixed,
     });
@@ -520,6 +532,7 @@ export async function buildGeneratorContext(
     })),
     minShiftSlots: Math.round(lengths.minHours * HOUR_SLOTS),
     maxShiftSlots: Math.round(lengths.maxHours * HOUR_SLOTS),
+    preferredShiftSlots: lengths.preferredMaxHours == null ? null : Math.round(lengths.preferredMaxHours * HOUR_SLOTS),
     mealDeductions,
     overtime: {
       enabled: Boolean(overtimeRules?.enabled),
