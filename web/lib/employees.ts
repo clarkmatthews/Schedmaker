@@ -17,6 +17,9 @@ export type EmployeeRecord = {
   mealBreakWaiver: boolean;
   birthDate: string | null;
   hourlyRate: number | null;
+  minWeeklyHours: number | null;
+  maxWeeklyHours: number | null;
+  preferredWeeklyHours: number | null;
   roleId: string;
   roleName: string;
   teamIds: string[];
@@ -68,6 +71,17 @@ export function parseHourlyRate(value: string): { rate: number | null; error?: s
   return { rate: Math.round(n * 100) / 100 };
 }
 
+/** Weekly hours field: blank means no limit. */
+export function parseWeeklyHours(value: string, label: string): { hours: number | null; error?: string } {
+  const raw = value.trim();
+  if (!raw) return { hours: null };
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0 || n > 168) {
+    return { hours: null, error: `${label} must be between 0 and 168 hours.` };
+  }
+  return { hours: Math.round(n * 100) / 100 };
+}
+
 export function hourlyRateNumber(rate: unknown): number | null {
   if (rate == null || rate === "") return null;
   const n = Number(rate);
@@ -82,6 +96,9 @@ export function mapDirectoryEmployee(
     deactivated: boolean;
     mealBreakWaiver: boolean;
     hourlyRate: unknown;
+    minWeeklyHours?: unknown;
+    maxWeeklyHours?: unknown;
+    preferredWeeklyHours?: unknown;
     role: { name: string };
     user: {
       name: string;
@@ -115,6 +132,9 @@ export function mapDirectoryEmployee(
     mealBreakWaiver: entry.mealBreakWaiver,
     birthDate: entry.user.birthDate ? entry.user.birthDate.toISOString().slice(0, 10) : null,
     hourlyRate: hourlyRateNumber(entry.hourlyRate),
+    minWeeklyHours: hourlyRateNumber(entry.minWeeklyHours),
+    maxWeeklyHours: hourlyRateNumber(entry.maxWeeklyHours),
+    preferredWeeklyHours: hourlyRateNumber(entry.preferredWeeklyHours),
     roleId: entry.roleId,
     roleName: entry.role.name,
     teamIds: entry.user.workerOf

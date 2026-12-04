@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { parseBirthDate, parseHourlyRate } from "@/lib/employees";
+import { parseBirthDate, parseHourlyRate, parseWeeklyHours } from "@/lib/employees";
 import { readPhone } from "@/lib/phone";
 import { emptyToNull } from "@/lib/utils";
 import { issueEmailToken } from "@/lib/tokens";
@@ -254,10 +254,36 @@ export async function updateEmployeeAction(
     }
     const parsedRate = parseHourlyRate(String(formData.get("hourlyRate") ?? ""));
     if (parsedRate.error) return { error: parsedRate.error };
+    const limits: {
+      minWeeklyHours?: number | null;
+      maxWeeklyHours?: number | null;
+      preferredWeeklyHours?: number | null;
+    } = {};
+    for (const [key, label] of [
+      ["minWeeklyHours", "Minimum weekly hours"],
+      ["maxWeeklyHours", "Maximum weekly hours"],
+      ["preferredWeeklyHours", "Preferred weekly hours"],
+    ] as const) {
+      if (!formData.has(key)) continue;
+      const parsed = parseWeeklyHours(String(formData.get(key) ?? ""), label);
+      if (parsed.error) return { error: parsed.error };
+      limits[key] = parsed.hours;
+    }
+    const { minWeeklyHours, maxWeeklyHours, preferredWeeklyHours } = limits;
+    if (minWeeklyHours != null && maxWeeklyHours != null && minWeeklyHours > maxWeeklyHours) {
+      return { error: "Minimum weekly hours cannot be more than the maximum." };
+    }
+    if (
+      preferredWeeklyHours != null &&
+      ((minWeeklyHours != null && preferredWeeklyHours < minWeeklyHours) ||
+        (maxWeeklyHours != null && preferredWeeklyHours > maxWeeklyHours))
+    ) {
+      return { error: "Preferred weekly hours must be between the minimum and maximum." };
+    }
 
     await prisma.directory.update({
       where: { companyId_userId: { companyId, userId } },
-      data: { internalId, hourlyRate: parsedRate.rate },
+      data: { internalId, hourlyRate: parsedRate.rate, ...limits },
     });
 
     const ownsProfile = target.profileOwnerCompanyId === companyId;
@@ -639,6 +665,9 @@ export async function setHomeCompanyAction(
         deactivated: source.deactivated,
         mealBreakWaiver: source.mealBreakWaiver,
         hourlyRate: source.hourlyRate,
+        minWeeklyHours: source.minWeeklyHours,
+        maxWeeklyHours: source.maxWeeklyHours,
+        preferredWeeklyHours: source.preferredWeeklyHours,
       };
       await tx.directory.upsert({
         where: { companyId_userId: { companyId: nextHomeId, userId } },

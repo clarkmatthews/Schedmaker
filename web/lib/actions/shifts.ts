@@ -1,6 +1,5 @@
 "use server";
 
-import { addDays } from "date-fns";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { ActionError, assertTeamInCompany, requirePermission } from "@/lib/permissions";
@@ -15,13 +14,20 @@ import {
 import { notifyNewShifts, notifyRemovedShifts } from "@/lib/notifications";
 import { notifyPublishedSchedule } from "@/lib/notifications/schedule-mms";
 import {
-  dateFromSlot,
   durationSlots,
   END_SLOT,
   MAX_BREAK_SLOTS,
   SLOT_MINUTES,
-  snapToSlot,
+  SLOTS_PER_DAY,
 } from "@/lib/scheduling/time-grid";
+import {
+  addDateKey,
+  zonedDayKey,
+  zonedDayStart,
+  zonedShiftSlots,
+  zonedSlotInstant,
+  zonedSnapToSlot,
+} from "@/lib/scheduling/zoned";
 import { assertBreaksDoNotOverlap } from "@/lib/scheduling/break-rules";
 import {
   assertScheduleDayEditable,
@@ -109,15 +115,18 @@ function responsibilityCreates(ids: string[]) {
   return ids.map((responsibilityId) => ({ responsibilityId }));
 }
 
-function datesFromSlots(day: Date, startIndex: number, stopIndex: number) {
-  const start = snapToSlot(dateFromSlot(day, startIndex));
+/** Shift instants from a company-zone day key and 15-minute slots. */
+function datesFromSlots(dayKey: string, startIndex: number, stopIndex: number, timezone: string) {
+  const startSlot = Math.min(Math.max(Math.round(startIndex), 0), SLOTS_PER_DAY - 1);
+  const start = zonedSlotInstant(dayKey, startSlot, timezone);
   if (stopIndex >= END_SLOT) {
-    const stop = addDays(new Date(day.getFullYear(), day.getMonth(), day.getDate()), 1);
-    return { start, stop };
+    // Midnight or later: the stop is on the next day.
+    return { start, stop: zonedSlotInstant(dayKey, Math.round(stopIndex), timezone) };
   }
-  let stop = snapToSlot(dateFromSlot(day, stopIndex));
+  const stopSlot = Math.max(Math.round(stopIndex), 0);
+  let stop = zonedSlotInstant(dayKey, stopSlot, timezone);
   if (stop <= start) {
-    stop = addDays(stop, 1);
+    stop = zonedSlotInstant(dayKey, stopSlot + SLOTS_PER_DAY, timezone);
   }
   return { start, stop };
 }
@@ -145,22 +154,28 @@ async function loadHoursContext(companyId: string, teamId: string) {
   };
 }
 
-function parseSlotTimes(formData: FormData, fallbackStart?: Date, fallbackStop?: Date) {
+function parseSlotTimes(
+  formData: FormData,
+  timezone: string,
+  fallbackStart?: Date,
+  fallbackStop?: Date,
+) {
   const dayRaw = String(formData.get("day") ?? "");
   const startSlotRaw = formData.get("startSlot");
   const stopSlotRaw = formData.get("stopSlot");
   if (startSlotRaw != null && stopSlotRaw != null && dayRaw) {
-    const day = new Date(`${dayRaw}T00:00:00`);
-    return datesFromSlots(day, Number(startSlotRaw), Number(stopSlotRaw));
+    return datesFromSlots(dayRaw, Number(startSlotRaw), Number(stopSlotRaw), timezone);
   }
 
   const startValue = formData.get("start");
   const stopValue = formData.get("stop");
-  const start = snapToSlot(
+  const start = zonedSnapToSlot(
     startValue ? new Date(String(startValue)) : fallbackStart ?? new Date(),
+    timezone,
   );
-  const stop = snapToSlot(
+  const stop = zonedSnapToSlot(
     stopValue ? new Date(String(stopValue)) : fallbackStop ?? new Date(),
+    timezone,
   );
   return { start, stop };
 }
@@ -318,20 +333,20 @@ export async function createShiftsAction(
   try {
     await requirePermission(companyId, "schedule", "edit");
     await assertTeamInCompany(companyId, teamId);
+    const { timezone, template } = await loadHoursContext(companyId, teamId);
     const days = parseDays(formData);
     const fallbackDay = String(formData.get("day") ?? "");
     const targets = days.length ? days : fallbackDay ? [fallbackDay] : [];
+    let startSlot = Number(formData.get("startSlot") ?? 36);
+    let stopSlot = Number(formData.get("stopSlot") ?? 68);
     if (!targets.length) {
-      const { start, stop } = parseSlotTimes(formData);
-      targets.push(
-        `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`,
-      );
-      formData.set("start", start.toISOString());
-      formData.set("stop", stop.toISOString());
+      const { start, stop } = parseSlotTimes(formData, timezone);
+      const slots = zonedShiftSlots(start, stop, timezone);
+      targets.push(slots.dayKey);
+      startSlot = slots.startSlot;
+      stopSlot = slots.stopSlot;
     }
 
-    const startSlot = Number(formData.get("startSlot") ?? 36);
-    const stopSlot = Number(formData.get("stopSlot") ?? 68);
     const jobId = emptyId(formData.get("jobId"));
     const userId = emptyId(formData.get("userId"));
     const published = String(formData.get("published") ?? "") === "true";
@@ -340,16 +355,15 @@ export async function createShiftsAction(
 
     await assertJobAndUser(companyId, teamId, jobId, userId);
     await assertResponsibilities(companyId, responsibilityIds);
-    const { timezone, template } = await loadHoursContext(companyId, teamId);
     const plannedStarts = targets.map(
-      (day) => datesFromSlots(new Date(`${day}T00:00:00`), startSlot, stopSlot).start,
+      (day) => datesFromSlots(day, startSlot, stopSlot, timezone).start,
     );
     await assertScheduleDayEditable(companyId, teamId, plannedStarts);
 
     const created = await prisma.$transaction(async (tx) => {
       const shifts = [];
       for (const day of targets) {
-        const { start, stop } = datesFromSlots(new Date(`${day}T00:00:00`), startSlot, stopSlot);
+        const { start, stop } = datesFromSlots(day, startSlot, stopSlot, timezone);
         validateShiftTimes(start, stop);
         assertShiftWithinHours(template, start, stop, timezone);
         await assertNoUserOverlap({ userId, start, stop, companyId });
@@ -399,12 +413,12 @@ export async function updateShiftAction(
     });
     if (!orig) return { error: "Shift not found." };
 
-    const { start, stop } = parseSlotTimes(formData, orig.start, orig.stop);
+    const { timezone, template } = await loadHoursContext(companyId, teamId);
+    const { start, stop } = parseSlotTimes(formData, timezone, orig.start, orig.stop);
     const jobId = emptyId(formData.get("jobId"));
     const userId = emptyId(formData.get("userId"));
     const published = String(formData.get("published") ?? "") === "true";
     validateShiftTimes(start, stop);
-    const { timezone, template } = await loadHoursContext(companyId, teamId);
     assertShiftWithinHours(template, start, stop, timezone);
     await assertJobAndUser(companyId, teamId, jobId, userId, orig.userId);
     await assertNoUserOverlap({ userId, start, stop, excludeShiftId: shiftId, companyId });
@@ -464,11 +478,11 @@ export async function placeShiftAction(
     if (!orig) return { error: "Shift not found." };
 
     const copy = String(formData.get("copy") ?? "") === "true";
-    const { start, stop } = parseSlotTimes(formData, orig.start, orig.stop);
+    const { timezone, template } = await loadHoursContext(companyId, teamId);
+    const { start, stop } = parseSlotTimes(formData, timezone, orig.start, orig.stop);
     const jobId = emptyId(formData.get("jobId"));
     const userId = emptyId(formData.get("userId"));
     validateShiftTimes(start, stop);
-    const { timezone, template } = await loadHoursContext(companyId, teamId);
     assertShiftWithinHours(template, start, stop, timezone);
     await assertJobAndUser(companyId, teamId, jobId, userId, copy ? null : orig.userId);
     await assertNoUserOverlap({
@@ -544,29 +558,29 @@ export async function copyShiftAction(
     });
     if (!orig) return { error: "Shift not found." };
 
-    const days = parseDays(formData).filter((day) => {
-      const origDay = `${orig.start.getFullYear()}-${String(orig.start.getMonth() + 1).padStart(2, "0")}-${String(orig.start.getDate()).padStart(2, "0")}`;
-      return day !== origDay;
-    });
+    const { timezone, template } = await loadHoursContext(companyId, teamId);
+    const { dayKey: origDay, startSlot, stopSlot } = zonedShiftSlots(
+      orig.start,
+      orig.stop,
+      timezone,
+    );
+    const days = parseDays(formData).filter((day) => day !== origDay);
     if (!days.length) return { error: "Select at least one other day to copy." };
 
-    const startSlot = orig.start.getHours() * 4 + Math.floor(orig.start.getMinutes() / 15);
-    const stopSlot = orig.stop.getHours() * 4 + Math.floor(orig.stop.getMinutes() / 15);
     const relativeBreaks = orig.breaks.map((item) => ({
       offsetMinutes: Math.round((item.start.getTime() - orig.start.getTime()) / 60000),
       durationMinutes: Math.round((item.stop.getTime() - item.start.getTime()) / 60000),
     }));
 
     const plannedStarts = days.map(
-      (day) => datesFromSlots(new Date(`${day}T00:00:00`), startSlot, stopSlot).start,
+      (day) => datesFromSlots(day, startSlot, stopSlot, timezone).start,
     );
     await assertScheduleDayEditable(companyId, teamId, plannedStarts);
-    const { timezone, template } = await loadHoursContext(companyId, teamId);
 
     const created = await prisma.$transaction(async (tx) => {
       const shifts = [];
       for (const day of days) {
-        const { start, stop } = datesFromSlots(new Date(`${day}T00:00:00`), startSlot, stopSlot);
+        const { start, stop } = datesFromSlots(day, startSlot, stopSlot, timezone);
         validateShiftTimes(start, stop);
         assertShiftWithinHours(template, start, stop, timezone);
         await assertNoUserOverlap({ userId: orig.userId, start, stop, companyId });
@@ -626,10 +640,13 @@ export async function copyLastPeriodAction(
       return { error: "Invalid date range." };
     }
 
-    const sourceStart = addDays(targetStart, -7);
-    const sourceEnd = addDays(targetEnd, -7);
-    const offsetMs = targetStart.getTime() - sourceStart.getTime();
     const { timezone, template } = await loadHoursContext(companyId, teamId);
+    // Step back one calendar week in the company zone, so a DST change between
+    // the two weeks keeps shifts at the same wall-clock time.
+    const weekBack = (instant: Date) =>
+      zonedDayStart(addDateKey(zonedDayKey(instant, timezone), -7), timezone);
+    const sourceStart = weekBack(targetStart);
+    const sourceEnd = weekBack(targetEnd);
 
     const [sourceShifts, targetShifts, workers, jobs] = await Promise.all([
       prisma.shift.findMany({
@@ -716,8 +733,14 @@ export async function copyLastPeriodAction(
     const copies = sourceShifts
       .filter((shift) => !shift.userId || activeUserIds.has(shift.userId))
       .map((shift) => {
-        const start = new Date(shift.start.getTime() + offsetMs);
-        const stop = new Date(shift.stop.getTime() + offsetMs);
+        const slots = zonedShiftSlots(shift.start, shift.stop, timezone);
+        const { start, stop } = datesFromSlots(
+          addDateKey(slots.dayKey, 7),
+          slots.startSlot,
+          slots.stopSlot,
+          timezone,
+        );
+        const offsetMs = start.getTime() - shift.start.getTime();
         const responsibilityIds = shift.responsibilities.map((row) => row.responsibilityId);
         const jobId = copiedJobId(shift.userId, shift.jobId);
         return {

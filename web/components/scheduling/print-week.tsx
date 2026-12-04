@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { addDays, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { weekDayKeys, zonedDayKey, zonedDayStart } from "@/lib/scheduling/zoned";
 import { formatInTimeZone } from "date-fns-tz";
 
 export type PrintWeekShift = {
@@ -90,7 +91,9 @@ export function PrintWeek({
   employees: EmployeeSlots[];
 }) {
   const weekStart = parseISO(weekStartIso);
-  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+  const weekDays = weekDayKeys(zonedDayKey(weekStart, timezone)).map((key) =>
+    zonedDayStart(key, timezone),
+  );
   const weekEnd = weekDays[6]!;
   const rangeLabel = `${formatInTimeZone(weekStart, timezone, "EEE, MMM d")} – ${formatInTimeZone(weekEnd, timezone, "EEE, MMM d, yyyy")}`;
 

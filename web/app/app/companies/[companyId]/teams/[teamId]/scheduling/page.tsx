@@ -18,6 +18,12 @@ import {
   evaluateAvailabilityWarnings,
   toUnavailableEntry,
 } from "@/lib/scheduling/availability";
+import {
+  evaluateRestWarnings,
+  evaluateWeeklyMaxWarning,
+  parseFairWorkweekRules,
+} from "@/lib/scheduling/generator-rules";
+import { onClockMs } from "@/lib/scheduling/totals";
 
 export default async function SchedulingPage({
   params,
@@ -67,11 +73,11 @@ export default async function SchedulingPage({
     : null;
 
   const view = parseView(viewParam);
-  const anchor = parseDateParam(dateParam ?? week);
   const weekStarts = team.company.defaultDayWeekStarts;
   const timezone = team.company.defaultTimezone;
-  const weekBounds = weekRange(anchor, weekStarts);
-  const bounds = view === "day" ? dayRange(anchor) : weekBounds;
+  const anchor = parseDateParam(dateParam ?? week, timezone);
+  const weekBounds = weekRange(anchor, weekStarts, timezone);
+  const bounds = view === "day" ? dayRange(anchor, timezone) : weekBounds;
   const [shifts, loans] = await Promise.all([
     prisma.shift.findMany({
       where: {
@@ -266,6 +272,89 @@ export default async function SchedulingPage({
     return entry ? [entry] : [];
   });
 
+  // Rest between shifts and weekly maximum hours look at each person's shifts
+  // on every team and at every restaurant. The window reaches one day past the
+  // week on each side so rest across the week boundary is checked too.
+  const fairWorkweek = parseFairWorkweekRules(team.company.fairWorkweekRules);
+  const limitUserIds = [
+    ...new Set(shifts.flatMap((shift) => (shift.userId ? [shift.userId] : []))),
+  ];
+  const homeByUser = new Map<string, string | null>();
+  for (const shift of shifts) {
+    if (shift.user) homeByUser.set(shift.user.id, shift.user.homeCompanyId);
+  }
+  const [personShifts, limitRows] = canEditSchedule && limitUserIds.length
+    ? await Promise.all([
+        prisma.shift.findMany({
+          where: {
+            userId: { in: limitUserIds },
+            start: { lt: new Date(weekBounds.end.getTime() + 86_400_000) },
+            stop: { gt: new Date(weekBounds.start.getTime() - 86_400_000) },
+          },
+          select: {
+            id: true,
+            userId: true,
+            start: true,
+            stop: true,
+            breaks: { select: { start: true, stop: true } },
+          },
+        }),
+        prisma.directory.findMany({
+          where: { userId: { in: limitUserIds } },
+          select: { userId: true, companyId: true, maxWeeklyHours: true },
+        }),
+      ])
+    : [[], []];
+  const shiftsByPerson = new Map<string, { id: string; start: string; stop: string; ms: number }[]>();
+  for (const row of personShifts) {
+    if (!row.userId) continue;
+    const list = shiftsByPerson.get(row.userId) ?? [];
+    const timed = {
+      id: row.id,
+      start: row.start.toISOString(),
+      stop: row.stop.toISOString(),
+      breaks: row.breaks.map((item) => ({
+        start: item.start.toISOString(),
+        stop: item.stop.toISOString(),
+      })),
+    };
+    list.push({ id: row.id, start: timed.start, stop: timed.stop, ms: onClockMs(timed) });
+    shiftsByPerson.set(row.userId, list);
+  }
+  /** Each person's max weekly hours: this store's entry, else their home store's. */
+  const maxHoursByUser = new Map<string, number | null>();
+  for (const userId of limitUserIds) {
+    const rows = limitRows.filter((row) => row.userId === userId);
+    const entry =
+      rows.find((row) => row.companyId === companyId) ??
+      rows.find((row) => row.companyId === homeByUser.get(userId));
+    const max = entry?.maxWeeklyHours == null ? null : Number(entry.maxWeeklyHours);
+    maxHoursByUser.set(userId, max != null && Number.isFinite(max) ? max : null);
+  }
+  /** The shift on this team that carries the over-maximum mark: the person's last one this week. */
+  const weeklyMaxWarnings = new Map<string, ReturnType<typeof evaluateWeeklyMaxWarning>>();
+  for (const [userId, list] of shiftsByPerson) {
+    const inWeek = list.filter((item) => {
+      const start = Date.parse(item.start);
+      return start >= weekBounds.start.getTime() && start < weekBounds.end.getTime();
+    });
+    const hours = inWeek.reduce((sum, item) => sum + item.ms, 0) / 3_600_000;
+    const warning = evaluateWeeklyMaxWarning(hours, {
+      minWeeklyHours: null,
+      maxWeeklyHours: maxHoursByUser.get(userId) ?? null,
+      preferredWeeklyHours: null,
+    });
+    if (!warning.length) continue;
+    const lastHere = shifts
+      .filter((shift) => shift.userId === userId)
+      .filter((shift) => {
+        const start = shift.start.getTime();
+        return start >= weekBounds.start.getTime() && start < weekBounds.end.getTime();
+      })
+      .at(-1);
+    if (lastHere) weeklyMaxWarnings.set(lastHere.id, warning);
+  }
+
   return (
     <CalendarShell
       companyId={companyId}
@@ -302,6 +391,7 @@ export default async function SchedulingPage({
         archived: duty.archived,
       }))}
       canEdit={canEditSchedule}
+      fairWorkweek={fairWorkweek.enabled ? fairWorkweek : null}
       unavailability={unavailability}
       overtimeEnabled={Boolean(overtimeRules?.enabled)}
       responsibilitiesEnabled={team.company.responsibilitiesEnabled}
@@ -376,6 +466,15 @@ export default async function SchedulingPage({
               weekEnd: weekBounds.end,
             }),
             ...evaluateAvailabilityWarnings(item, unavailability, timezone),
+            ...(item.userId
+              ? evaluateRestWarnings(
+                  item,
+                  shiftsByPerson.get(item.userId) ?? [],
+                  fairWorkweek,
+                  timezone,
+                )
+              : []),
+            ...(weeklyMaxWarnings.get(item.id) ?? []),
           ],
         }));
         const splits = allocateOvertime(

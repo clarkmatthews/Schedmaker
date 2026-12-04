@@ -1,9 +1,9 @@
-import { addDays } from "date-fns";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { can, getCompanyAccess } from "@/lib/permissions";
 import { parseDateParam, weekRange } from "@/lib/scheduling/range";
+import { weekDayKeys, zonedDayStart } from "@/lib/scheduling/zoned";
 import { PrintWeek, buildPrintEmployees } from "@/components/scheduling/print-week";
 import { PrintWeekFrame } from "@/components/scheduling/print-week-frame";
 
@@ -30,10 +30,10 @@ export default async function PrintWeekPage({
   });
   if (!team) notFound();
 
-  const anchor = parseDateParam(dateParam);
   const timezone = team.company.defaultTimezone;
-  const weekBounds = weekRange(anchor, team.company.defaultDayWeekStarts);
-  const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekBounds.start, index));
+  const anchor = parseDateParam(dateParam, timezone);
+  const weekBounds = weekRange(anchor, team.company.defaultDayWeekStarts, timezone);
+  const weekDays = weekDayKeys(weekBounds.startKey).map((key) => zonedDayStart(key, timezone));
 
   const shifts = await prisma.shift.findMany({
     where: {

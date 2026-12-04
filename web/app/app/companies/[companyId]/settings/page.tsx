@@ -13,7 +13,9 @@ import { HoursSettings } from "@/components/settings/hours-settings";
 import { SchedulingSettings } from "@/components/settings/scheduling-settings";
 import { MmsSettings } from "@/components/settings/mms-settings";
 import { RolesSettings } from "@/components/settings/roles-settings";
+import { StaffingSettings } from "@/components/settings/staffing-settings";
 import { toHoursTemplateView } from "@/lib/scheduling/hours";
+import { parseShiftLengthRules } from "@/lib/scheduling/generator-rules";
 
 function parseSection(
   value: string | undefined,
@@ -55,9 +57,21 @@ export default async function CompanySettingsPage({
       responsibilities: { orderBy: { name: "asc" } },
       hoursTemplates: { include: { days: true }, orderBy: { name: "asc" } },
       roles: { orderBy: { sortOrder: "asc" } },
+      shiftShapes: { orderBy: [{ startSlot: "asc" }, { name: "asc" }] },
     },
   });
   if (!company) notFound();
+
+  const staffingRequirements =
+    section === "staffing"
+      ? await prisma.staffingRequirement.findMany({
+          where: { job: { team: { companyId }, archived: false } },
+          select: { jobId: true, weekday: true, hour: true, count: true },
+        })
+      : [];
+  const assignedHours = company.hoursTemplates.find(
+    (template) => template.id === company.hoursTemplateId,
+  );
 
   const hoursTemplates = company.hoursTemplates.map(toHoursTemplateView);
   const readOnly = Object.fromEntries(
@@ -105,6 +119,29 @@ export default async function CompanySettingsPage({
               mealRules={company.mealRules}
               overtimeRules={company.overtimeRules}
               minorRules={company.minorRules}
+              fairWorkweekRules={company.fairWorkweekRules}
+            />
+          ),
+          staffing: (
+            <StaffingSettings
+              companyId={companyId}
+              teams={company.teams.map((team) => ({
+                id: team.id,
+                name: team.name,
+                jobs: team.jobs
+                  .filter((job) => !job.archived)
+                  .map((job) => ({ id: job.id, name: job.name, color: job.color })),
+              }))}
+              requirements={staffingRequirements}
+              hoursTemplate={assignedHours ? toHoursTemplateView(assignedHours) : null}
+              shapes={company.shiftShapes.map((shape) => ({
+                name: shape.name,
+                startSlot: shape.startSlot,
+                endSlot: shape.endSlot,
+                jobIds: shape.jobIds,
+                weekdays: shape.weekdays,
+              }))}
+              shiftLengthRules={parseShiftLengthRules(company.shiftLengthRules)}
             />
           ),
           mms: (

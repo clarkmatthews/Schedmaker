@@ -14,6 +14,7 @@ import { DEFAULT_TEAM_NAME, firstTeamOptions } from "@/lib/teams";
 import { readPhone } from "@/lib/phone";
 import { encryptSecret, isEncryptedSecret } from "@/lib/secrets";
 import { WEEKDAYS, type Weekday } from "@/lib/utils";
+import { parseFairWorkweekRules } from "@/lib/scheduling/generator-rules";
 
 export async function listDefinedTeamNames() {
   const user = await requireSession();
@@ -140,6 +141,7 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
     let mealRules: Prisma.InputJsonValue | undefined;
     let overtimeRules: Prisma.InputJsonValue | undefined;
     let minorRules: Prisma.InputJsonValue | undefined;
+    let fairWorkweekRules: Prisma.InputJsonValue | undefined;
     const rawRules = String(formData.get("mealRules") ?? "");
     if (rawRules) {
       try {
@@ -164,6 +166,14 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
         return { error: "Minor rules could not be saved." };
       }
     }
+    const rawFair = String(formData.get("fairWorkweekRules") ?? "");
+    if (rawFair) {
+      try {
+        fairWorkweekRules = parseFairWorkweekRules(JSON.parse(rawFair)) as unknown as Prisma.InputJsonValue;
+      } catch {
+        return { error: "Fair workweek rules could not be saved." };
+      }
+    }
     await prisma.company.update({
       where: { id: companyId },
       data: {
@@ -174,6 +184,7 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
         ...(mealRules !== undefined ? { mealRules } : {}),
         ...(overtimeRules !== undefined ? { overtimeRules } : {}),
         ...(minorRules !== undefined ? { minorRules } : {}),
+        ...(fairWorkweekRules !== undefined ? { fairWorkweekRules } : {}),
       },
     });
     revalidatePath(`/app/companies/${companyId}`);

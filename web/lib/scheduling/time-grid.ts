@@ -63,14 +63,19 @@ export function minutesFromMidnight(date: Date) {
   return date.getHours() * 60 + date.getMinutes();
 }
 
+/**
+ * Bar position on a day track. Pass `minutesOfDay` to read the start time in
+ * the company zone; the default uses the local clock.
+ */
 export function barStyle(
   start: Date,
   stop: Date,
   rangeStartSlot = 0,
   rangeEndSlot = END_SLOT,
+  minutesOfDay: (date: Date) => number = minutesFromMidnight,
 ) {
   const rangeMinutes = Math.max((rangeEndSlot - rangeStartSlot) * SLOT_MINUTES, SLOT_MINUTES);
-  const startMin = minutesFromMidnight(start) - rangeStartSlot * SLOT_MINUTES;
+  const startMin = minutesOfDay(start) - rangeStartSlot * SLOT_MINUTES;
   const widthMin = durationSlots(start, stop) * SLOT_MINUTES;
   return {
     left: `${(startMin / rangeMinutes) * 100}%`,

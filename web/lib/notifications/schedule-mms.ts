@@ -60,6 +60,7 @@ export async function notifyPublishedSchedule(params: {
   const { start: weekStart } = publishedWeekBounds(
     params.rangeStart,
     company.defaultDayWeekStarts,
+    company.defaultTimezone || "UTC",
   );
   const payload = await loadWeeklySchedule({
     companyId: params.companyId,

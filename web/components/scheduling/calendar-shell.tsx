@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { addDays, format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { useRouter } from "next/navigation";
 import {
@@ -14,7 +14,14 @@ import {
   updateShiftAction,
 } from "@/lib/actions/shifts";
 import { dateParam, stepDate, type CalendarView } from "@/lib/scheduling/views";
-import { END_SLOT, slotIndex } from "@/lib/scheduling/time-grid";
+import { SLOT_MINUTES } from "@/lib/scheduling/time-grid";
+import {
+  addDateKey,
+  weekDayKeys,
+  zonedDayKey,
+  zonedDayStart,
+  zonedShiftSlots,
+} from "@/lib/scheduling/zoned";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Select } from "@/components/ui/input";
@@ -28,6 +35,7 @@ import { WeekView } from "@/components/scheduling/views/week-view";
 import { DayView } from "@/components/scheduling/views/day-view";
 import { LaborSummary } from "@/components/scheduling/labor-summary";
 import { availabilityBars, type UnavailableEntry } from "@/lib/scheduling/availability";
+import { isLatePublish, type FairWorkweekRules } from "@/lib/scheduling/generator-rules";
 import type {
   CalendarJob,
   CalendarResponsibility,
@@ -60,6 +68,7 @@ export function CalendarShell({
   overtimeEnabled = false,
   responsibilitiesEnabled = true,
   canEdit = false,
+  fairWorkweek = null,
 }: {
   companyId: string;
   teamId: string;
@@ -78,11 +87,15 @@ export function CalendarShell({
   overtimeEnabled?: boolean;
   responsibilitiesEnabled?: boolean;
   canEdit?: boolean;
+  fairWorkweek?: FairWorkweekRules | null;
 }) {
   const router = useRouter();
   const date = parseISO(dateIso);
   const weekStart = parseISO(weekStartIso);
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  // Days are company-zone midnights built from day keys, so the browser's own
+  // time zone never decides which date a column shows.
+  const weekStartKey = zonedDayKey(weekStart, timezone);
+  const weekDays = weekDayKeys(weekStartKey).map((key) => zonedDayStart(key, timezone));
   const [viewBy, setViewBy] = useState<ViewBy>("employee");
   const [draft, setDraft] = useState<ShiftDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +143,7 @@ export function CalendarShell({
   }
 
   function goTo(nextView: CalendarView, nextDate: Date) {
-    router.push(`?view=${nextView}&date=${dateParam(nextDate)}`);
+    router.push(`?view=${nextView}&date=${dateParam(nextDate, timezone)}`);
   }
 
   function assignment(rowId: string) {
@@ -148,11 +161,12 @@ export function CalendarShell({
       if (worker?.assignable === false) return;
       if (!worker?.jobs?.length) return;
     }
-    const hours = hoursForDateKey(hoursTemplate, format(day, "yyyy-MM-dd"));
+    const dayKey = zonedDayKey(day, timezone);
+    const hours = hoursForDateKey(hoursTemplate, dayKey);
     const range = hours && !hours.closed ? visibleRange(hours) : null;
     const clamped = clampSlotsToWindow(startSlot, Math.min(startSlot + 32, 95), range);
     setDraft({
-      days: [format(day, "yyyy-MM-dd")],
+      days: [dayKey],
       startSlot: clamped.startSlot,
       stopSlot: clamped.stopSlot,
       published: false,
@@ -165,14 +179,15 @@ export function CalendarShell({
 
   function openEdit(shift: CalendarShift) {
     if (shift.external) return;
-    const start = parseISO(shift.start);
-    const stop = parseISO(shift.stop);
-    const stopSlot =
-      slotIndex(stop) === 0 && stop.getTime() > start.getTime() ? END_SLOT : slotIndex(stop);
+    const { dayKey, startSlot, stopSlot } = zonedShiftSlots(
+      parseISO(shift.start),
+      parseISO(shift.stop),
+      timezone,
+    );
     setDraft({
       shiftId: shift.id,
-      days: [format(start, "yyyy-MM-dd")],
-      startSlot: slotIndex(start),
+      days: [dayKey],
+      startSlot,
       stopSlot,
       userId: shift.userId ?? "",
       jobId: shift.jobId ?? "",
@@ -186,7 +201,7 @@ export function CalendarShell({
   function draftForm(next: ShiftDraft) {
     const formData = new FormData();
     formData.set("days", JSON.stringify(next.days));
-    formData.set("day", next.days[0] ?? dateParam(date));
+    formData.set("day", next.days[0] ?? dateParam(date, timezone));
     formData.set("startSlot", String(next.startSlot));
     formData.set("stopSlot", String(next.stopSlot));
     formData.set("userId", next.userId);
@@ -234,25 +249,14 @@ export function CalendarShell({
     if (!shift) return;
     const start = parseISO(shift.start);
     const stop = parseISO(shift.stop);
-    const durationMs = stop.getTime() - start.getTime();
-    const nextStart =
-      startSlot == null
-        ? new Date(
-            day.getFullYear(),
-            day.getMonth(),
-            day.getDate(),
-            start.getHours(),
-            start.getMinutes(),
-          )
-        : new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0, 0);
-    if (startSlot != null) {
-      nextStart.setHours(0, 0, 0, 0);
-      nextStart.setMinutes(startSlot * 15);
-    }
-    const nextStop = new Date(nextStart.getTime() + durationMs);
+    // Send the target day and slots in the company zone; the server builds the
+    // instants. Keep the shift's length and, without a slot, its start time.
+    const durationSlots = Math.round((stop.getTime() - start.getTime()) / (SLOT_MINUTES * 60_000));
+    const nextStartSlot = startSlot ?? zonedShiftSlots(start, stop, timezone).startSlot;
     const formData = new FormData();
-    formData.set("start", nextStart.toISOString());
-    formData.set("stop", nextStop.toISOString());
+    formData.set("day", zonedDayKey(day, timezone));
+    formData.set("startSlot", String(nextStartSlot));
+    formData.set("stopSlot", String(nextStartSlot + durationSlots));
     const placedUserId = viewBy === "employee" ? rowId : shift.userId || "";
     const placedWorker = workers.find((item) => item.id === placedUserId);
     const placedJobId =
@@ -276,8 +280,12 @@ export function CalendarShell({
 
   const label =
     view === "day"
-      ? format(date, "EEEE, MMM d, yyyy")
-      : `${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d, yyyy")}`;
+      ? formatInTimeZone(date, timezone, "EEEE, MMM d, yyyy")
+      : `${formatInTimeZone(weekStart, timezone, "MMM d")} – ${formatInTimeZone(
+          zonedDayStart(addDateKey(weekStartKey, 6), timezone),
+          timezone,
+          "MMM d, yyyy",
+        )}`;
   const copyLastTitle = view === "day" ? "Copy last week same day" : "Copy last week";
   const copyConfirmMessage =
     view === "day"
@@ -312,7 +320,7 @@ export function CalendarShell({
           <Button
             variant="outline"
             className="w-24"
-            onClick={() => goTo(view, stepDate(view, date, -1))}
+            onClick={() => goTo(view, stepDate(view, date, -1, timezone))}
           >
             Previous
           </Button>
@@ -320,7 +328,7 @@ export function CalendarShell({
           <Button
             variant="outline"
             className="w-24"
-            onClick={() => goTo(view, stepDate(view, date, 1))}
+            onClick={() => goTo(view, stepDate(view, date, 1, timezone))}
           >
             Next
           </Button>
@@ -362,6 +370,16 @@ export function CalendarShell({
               <Button
                 variant={allPublished ? "outline" : "primary"}
                 onClick={async () => {
+                  if (
+                    !allPublished &&
+                    fairWorkweek &&
+                    isLatePublish(parseISO(rangeStartIso), fairWorkweek) &&
+                    !window.confirm(
+                      `Fair workweek rules for this location ask for ${fairWorkweek.advanceNoticeDays} days’ notice, and this ${view === "day" ? "day" : "week"} starts sooner. Late schedules and later changes can owe predictability pay. Publish anyway?`,
+                    )
+                  ) {
+                    return;
+                  }
                   await bulkPublishShiftsAction(
                     companyId,
                     teamId,
@@ -390,7 +408,7 @@ export function CalendarShell({
                 variant="outline"
                 onClick={() => {
                   window.open(
-                    `/app/companies/${companyId}/teams/${teamId}/scheduling/print?date=${dateParam(date)}`,
+                    `/app/companies/${companyId}/teams/${teamId}/scheduling/print?date=${dateParam(date, timezone)}`,
                     "_blank",
                   );
                 }}
@@ -474,6 +492,7 @@ export function CalendarShell({
         <ShiftModal
           draft={draft}
           weekDays={weekDays}
+          timezone={timezone}
           workers={workers.filter(
             (worker) => worker.assignable !== false || worker.id === draft.userId,
           )}

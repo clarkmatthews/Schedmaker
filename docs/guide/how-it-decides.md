@@ -40,7 +40,7 @@ When the lock is on, any action that would change today or an earlier calendar d
 
 Overtime is computed when the page loads.
 
-- Group a person’s shifts by calendar day in the team time zone.
+- Group a person’s shifts by calendar day in the company time zone.
 - Daily overtime is hours past the daily threshold (8 by default).
 - If seventh-day overtime is on, a seventh consecutive workday can count as overtime.
 - Weekly overtime is remaining hours past the weekly threshold (40 by default), applied after daily overtime, working backward through the workweek that starts on the company’s Week starts day.
@@ -48,13 +48,33 @@ Overtime is computed when the page loads.
 
 Unassigned shifts only use the daily rule.
 
-## Meal and minor marks
+## Availability and time off
 
-Meal and minor checks are warnings, not blockers. The red **!** is the notice. Saving and publishing still work.
+Employees record times they **cannot** work from **Availability** in the hamburger menu. An entry is one calendar day or the same weekday every week, either all day or between a start and end time. It is saved on the person and takes effect right away, with no approval step. It applies at every restaurant that person works, including loans.
+
+Everyone can add and remove their own entries. A role with **Availability** View can see everyone’s entries in the company. Edit can change them.
+
+On the schedule, unavailable time shows as a thin red bar on that person’s day. A shift that overlaps it gets a warning that names the day or hours. It is a warning, not a block, so save, drag, copy, and publish still work. Grey shifts from another restaurant do not get this warning.
+
+**Enable Availability** in Company settings → Scheduling rules turns the feature off for a company. While it is off, the menu item, page, bars, and warnings are hidden there. The entries are kept and come back when it is turned on again.
+
+## Warning marks
+
+Meal, minor, availability, rest, and weekly-maximum checks are warnings, not blockers. The red **!** is the notice. Saving and publishing still work.
 
 A scheduled break that is at least as long as the required meal, and that starts in time, counts as that meal. The employee’s meal-break waiver can suppress the first-meal warning when the shift is short enough.
 
 Minor warnings need a birth date on the person’s account.
+
+**Weekly maximum.** When a person has a maximum weekly hours limit, the schedule adds up their on-clock hours for the workweek on every team and at every restaurant. If the total is over the limit, their last shift of the week on this calendar gets the mark. A loaned person’s limit comes from their home store.
+
+**Rest between shifts.** When Fair workweek rules are on, a shift that starts less than the minimum rest hours after the same person’s previous shift ends gets a mark (for example, a close followed by an open). This also counts shifts on other teams and at other restaurants.
+
+**Late publish.** When Fair workweek rules are on, publishing a day or week that starts sooner than the advance-notice days asks you to confirm first.
+
+## Times are in the company time zone
+
+Every shift time you pick, and every date on the calendar, is in the company’s time zone from Company settings. It does not matter where the server runs or what time zone your own computer uses. Copy last week keeps shifts at the same clock time when daylight saving time changes between the two weeks.
 
 ## Labor dollars
 
@@ -78,6 +98,7 @@ If email or text is not configured on the server, the app still saves the schedu
 
 ## Things the app does not do (yet)
 
-- Employees cannot submit availability or preferred hours. The hours template is the only window.
+- Employees can say when they cannot work, but not when they would prefer to work. Weekly minimum, preferred, and maximum hours are set by a manager on the Employees page.
+- Staffing needs and shift shapes are saved, but nothing builds a schedule from them yet. They are the inputs for the schedule generator.
 - There is no recurring “every Tuesday” shift template. Copy last week is the bulk shortcut.
 - Break coverage (someone else watching the floor during a break) is not assigned in the shift window yet.

@@ -17,9 +17,13 @@ import {
   type MinorAgeBand,
   type MinorRules,
 } from "@/lib/scheduling/minor-rules";
+import {
+  parseFairWorkweekRules,
+  type FairWorkweekRules,
+} from "@/lib/scheduling/generator-rules";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
-import { FieldError, Input, Label, Select } from "@/components/ui/input";
+import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/input";
 
 function minutesToHours(minutes: number) {
   return Math.round((minutes / 60) * 100) / 100;
@@ -37,6 +41,7 @@ type SavedScheduling = {
   rules: MealRules;
   otRules: OvertimeRules;
   minor: MinorRules;
+  fairWorkweek: FairWorkweekRules;
 };
 
 const lastSaved = new Map<string, SavedScheduling>();
@@ -51,6 +56,7 @@ export function SchedulingSettings({
   mealRules,
   overtimeRules,
   minorRules,
+  fairWorkweekRules,
 }: {
   companyId: string;
   companyName: string;
@@ -61,6 +67,7 @@ export function SchedulingSettings({
   mealRules: unknown;
   overtimeRules: unknown;
   minorRules: unknown;
+  fairWorkweekRules: unknown;
 }) {
   const saved = lastSaved.get(companyId);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +84,14 @@ export function SchedulingSettings({
   const [minor, setMinor] = useState<MinorRules>(
     saved?.minor ?? parseMinorRules(minorRules) ?? minorRulesForState(laborState),
   );
+
+  const [fairWorkweek, setFairWorkweek] = useState<FairWorkweekRules>(
+    saved?.fairWorkweek ?? parseFairWorkweekRules(fairWorkweekRules),
+  );
+
+  function updateFair<K extends keyof FairWorkweekRules>(key: K, value: FairWorkweekRules[K]) {
+    setFairWorkweek((current) => ({ ...current, [key]: value }));
+  }
 
   function updateRule<K extends keyof MealRules>(key: K, value: MealRules[K]) {
     setRules((current) => ({ ...current, [key]: value }));
@@ -110,6 +125,7 @@ export function SchedulingSettings({
         formData.set("mealRules", JSON.stringify(rules));
         formData.set("overtimeRules", JSON.stringify(otRules));
         formData.set("minorRules", JSON.stringify(minor));
+        formData.set("fairWorkweekRules", JSON.stringify(fairWorkweek));
         const result = await updateSchedulingRulesAction(companyId, formData);
         if (result.error) {
           setError(result.error);
@@ -123,6 +139,7 @@ export function SchedulingSettings({
           rules: structuredClone(rules),
           otRules: structuredClone(otRules),
           minor: structuredClone(minor),
+          fairWorkweek: structuredClone(fairWorkweek),
         });
         setError(null);
       }}
@@ -599,6 +616,68 @@ export function SchedulingSettings({
             </label>
           </div>
         ))}
+      </div>
+
+      <div className="space-y-3 rounded-md border border-border p-4">
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={fairWorkweek.enabled}
+            onChange={(event) => updateFair("enabled", event.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-ink">Fair workweek rules</span>
+            <span className="mt-1 block text-muted">
+              Predictive scheduling laws differ by city and by industry. Some cover
+              restaurants and some do not (Los Angeles’s ordinance, for example, covers
+              large retailers only). Turn this on if one applies to this location. The
+              schedule shows rest warnings, publishing late asks for confirmation, and
+              the schedule generator treats these as hard limits.
+            </span>
+          </span>
+        </label>
+        {fairWorkweek.enabled ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="fairAdvanceNotice">Publish at least this many days ahead</Label>
+              <Input
+                id="fairAdvanceNotice"
+                type="number"
+                min="0"
+                max="60"
+                step="1"
+                value={fairWorkweek.advanceNoticeDays}
+                onChange={(event) =>
+                  updateFair("advanceNoticeDays", Math.max(0, Math.round(Number(event.target.value))))
+                }
+              />
+            </div>
+            <div>
+              <Label htmlFor="fairMinRest">Minimum hours between shifts</Label>
+              <Input
+                id="fairMinRest"
+                type="number"
+                min="0"
+                max="24"
+                step="0.5"
+                value={fairWorkweek.minRestHours}
+                onChange={(event) => updateFair("minRestHours", Math.max(0, Number(event.target.value)))}
+              />
+              <p className="mt-1 text-xs text-muted">0 turns the rest check off.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="fairNotes">Notes (which ordinance, premium pay)</Label>
+              <Textarea
+                id="fairNotes"
+                rows={2}
+                maxLength={2000}
+                value={fairWorkweek.notes}
+                onChange={(event) => updateFair("notes", event.target.value)}
+              />
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <FieldError message={error} />

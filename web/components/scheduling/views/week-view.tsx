@@ -1,6 +1,6 @@
 "use client";
 
-import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { ShiftCard } from "@/components/scheduling/shift-card";
 import type { AvailabilityBar } from "@/lib/scheduling/availability";
 import {
@@ -92,10 +92,10 @@ export function WeekView({
                 <button
                   type="button"
                   className="w-full rounded px-2 py-1 hover:bg-white/10"
-                  aria-label={`Open ${format(day, "EEEE, MMM d")} in day view`}
+                  aria-label={`Open ${formatInTimeZone(day, timezone, "EEEE, MMM d")} in day view`}
                   onClick={() => onSelectDay(day)}
                 >
-                  {format(day, "EEE d")}
+                  {formatInTimeZone(day, timezone, "EEE d")}
                 </button>
               </th>
             ))}

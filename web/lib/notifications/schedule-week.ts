@@ -1,8 +1,8 @@
-import { addDays, format } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/db";
 import { displayPhone } from "@/lib/phone";
 import { weekRange } from "@/lib/scheduling/range";
+import { addDateKey, weekDayKeys, zonedDayKey, zonedDayStart } from "@/lib/scheduling/zoned";
 
 export type ScheduleDay = {
   key: string;
@@ -29,8 +29,8 @@ export function employeeFirstName(name: string) {
   return trimmed.split(/\s+/)[0];
 }
 
-export function formatWeekLabel(weekStart: Date, weekEndInclusive: Date) {
-  return `${format(weekStart, "MMM d")} – ${format(weekEndInclusive, "MMM d, yyyy")}`;
+export function formatWeekLabel(weekStart: Date, weekEndInclusive: Date, timezone: string) {
+  return `${formatInTimeZone(weekStart, timezone, "MMM d")} – ${formatInTimeZone(weekEndInclusive, timezone, "MMM d, yyyy")}`;
 }
 
 export function formatShiftWindow(start: Date, stop: Date, timezone: string) {
@@ -39,9 +39,9 @@ export function formatShiftWindow(start: Date, stop: Date, timezone: string) {
   return `${inTime} – ${outTime}`;
 }
 
-export function publishedWeekBounds(anchor: Date, dayWeekStarts: string) {
-  const { start } = weekRange(anchor, dayWeekStarts);
-  return { start, end: addDays(start, 7), endInclusive: addDays(start, 6) };
+export function publishedWeekBounds(anchor: Date, dayWeekStarts: string, timezone: string) {
+  const { start, end, startKey } = weekRange(anchor, dayWeekStarts, timezone);
+  return { start, end, endInclusive: zonedDayStart(addDateKey(startKey, 6), timezone) };
 }
 
 export function groupShiftsByDay(
@@ -57,9 +57,8 @@ export function groupShiftsByDay(
     byKey.set(key, list);
   }
 
-  return Array.from({ length: 7 }, (_, index) => {
-    const day = addDays(weekStart, index);
-    const key = formatInTimeZone(day, timezone, "yyyy-MM-dd");
+  return weekDayKeys(zonedDayKey(weekStart, timezone)).map((key) => {
+    const day = zonedDayStart(key, timezone);
     return {
       key,
       weekday: formatInTimeZone(day, timezone, "EEE").toUpperCase(),
@@ -79,12 +78,15 @@ export async function loadWeeklySchedule(params: {
   userId: string;
   weekStart: Date;
 }): Promise<WeeklySchedulePayload | null> {
-  const weekEnd = addDays(params.weekStart, 7);
-  const [company, team, user, shifts] = await Promise.all([
-    prisma.company.findUnique({
-      where: { id: params.companyId },
-      select: { name: true, mmsManagerPhone: true, defaultTimezone: true },
-    }),
+  const company = await prisma.company.findUnique({
+    where: { id: params.companyId },
+    select: { name: true, mmsManagerPhone: true, defaultTimezone: true },
+  });
+  if (!company) return null;
+  const timezone = company.defaultTimezone || "UTC";
+  const weekStartKey = zonedDayKey(params.weekStart, timezone);
+  const weekEnd = zonedDayStart(addDateKey(weekStartKey, 7), timezone);
+  const [team, user, shifts] = await Promise.all([
     prisma.team.findFirst({
       where: { id: params.teamId, companyId: params.companyId },
       select: { id: true },
@@ -104,10 +106,9 @@ export async function loadWeeklySchedule(params: {
       select: { start: true, stop: true },
     }),
   ]);
-  if (!company || !team || !user) return null;
+  if (!team || !user) return null;
 
-  const timezone = company.defaultTimezone || "UTC";
-  const endInclusive = addDays(params.weekStart, 6);
+  const endInclusive = zonedDayStart(addDateKey(weekStartKey, 6), timezone);
   const employeeName = user.name || "there";
   return {
     companyName: company.name,
@@ -117,7 +118,7 @@ export async function loadWeeklySchedule(params: {
     timezone,
     weekStart: params.weekStart,
     weekEndInclusive: endInclusive,
-    weekLabel: formatWeekLabel(params.weekStart, endInclusive),
+    weekLabel: formatWeekLabel(params.weekStart, endInclusive, timezone),
     days: groupShiftsByDay(shifts, params.weekStart, timezone),
   };
 }

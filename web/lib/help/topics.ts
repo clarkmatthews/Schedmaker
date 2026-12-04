@@ -79,6 +79,10 @@ export const HELP_TOPICS = {
     title: "Scheduling rules",
     body: "Lock past dates, pick a labor state for defaults, and tune meal, overtime, and minor-work rules. These drive the Hours/OT column and the warning marks on the calendar.",
   },
+  settingsStaffing: {
+    title: "Staffing and shifts",
+    body: "How many people each job needs, hour by hour, on each weekday, plus the shift patterns (Open, Mid, Close) and shift lengths you use. The schedule generator aims at these numbers. They do not change existing shifts.",
+  },
   settingsMms: {
     title: "MMS",
     body: "Optional picture-message of the week when you publish. Needs Twilio credentials. Staff still get email about published future shifts when this is off.",
@@ -123,6 +127,7 @@ export const SETTINGS_HELP = {
   company: "settingsCompany",
   hours: "settingsHours",
   scheduling: "settingsScheduling",
+  staffing: "settingsStaffing",
   mms: "settingsMms",
   teams: "settingsTeams",
   responsibilities: "settingsResponsibilities",

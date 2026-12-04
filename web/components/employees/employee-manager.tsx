@@ -289,6 +289,55 @@ function PayRateFields({
   );
 }
 
+function WeeklyHoursFields({
+  min,
+  max,
+  preferred,
+  disabled,
+  loaned,
+}: {
+  min: number | null;
+  max: number | null;
+  preferred: number | null;
+  disabled?: boolean;
+  loaned?: boolean;
+}) {
+  const fields = [
+    { name: "minWeeklyHours", label: "Min hours / week", value: min },
+    { name: "preferredWeeklyHours", label: "Preferred", value: preferred },
+    { name: "maxWeeklyHours", label: "Max hours / week", value: max },
+  ];
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-3">
+        {fields.map((field) => (
+          <div key={field.name}>
+            <Label htmlFor={field.name}>{field.label}</Label>
+            <Input
+              id={field.name}
+              name={disabled ? undefined : field.name}
+              type="number"
+              min="0"
+              max="168"
+              step="0.5"
+              inputMode="decimal"
+              placeholder="—"
+              className="tabular-nums"
+              defaultValue={field.value ?? ""}
+              disabled={disabled}
+            />
+          </div>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        {loaned
+          ? "Set at this person’s home store. Hours here count toward the same week."
+          : "Leave blank for no limit. The schedule warns past the maximum, and the generator stays within these."}
+      </p>
+    </div>
+  );
+}
+
 function HourlyRateField({
   defaultRate,
   disabled,
@@ -723,6 +772,14 @@ export function EmployeeManager({
               primaryRate={primaryJobRate(selected.jobs, jobs)}
               overrideRate={selected.hourlyRate}
               disabled={!canEditSelected}
+            />
+            <WeeklyHoursFields
+              key={`hours-${selected.userId}`}
+              min={selected.minWeeklyHours}
+              max={selected.maxWeeklyHours}
+              preferred={selected.preferredWeeklyHours}
+              disabled={!canEditSelected || selected.loaned}
+              loaned={selected.loaned}
             />
             <div>
               <Label htmlFor="birthDate">Date of birth</Label>

@@ -9,6 +9,7 @@ export const PERMISSION_SECTIONS = [
   { id: "company", label: "Company", group: "settings" },
   { id: "hours", label: "Hours", group: "settings" },
   { id: "scheduling", label: "Scheduling rules", group: "settings" },
+  { id: "staffing", label: "Staffing and shifts", group: "settings" },
   { id: "mms", label: "MMS", group: "settings" },
   { id: "teams", label: "Teams", group: "settings" },
   { id: "responsibilities", label: "Responsibilities", group: "settings" },
@@ -52,7 +53,13 @@ export function employeePermissions(): RolePermissions {
 }
 
 export function managerPermissions(): RolePermissions {
-  return { ...nonePermissions(), employees: "edit", schedule: "edit", availability: "edit" };
+  return {
+    ...nonePermissions(),
+    employees: "edit",
+    schedule: "edit",
+    availability: "edit",
+    staffing: "edit",
+  };
 }
 
 export function isAccessLevel(value: unknown): value is AccessLevel {

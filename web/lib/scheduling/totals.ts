@@ -1,6 +1,5 @@
-import { addDays, format, parseISO } from "date-fns";
-import { fromZonedTime } from "date-fns-tz";
-import { SLOT_MINUTES, SLOTS_PER_DAY } from "@/lib/scheduling/time-grid";
+import { parseISO } from "date-fns";
+import { zonedDayKey, zonedSlotInstant } from "@/lib/scheduling/zoned";
 
 type Timed = { start: string; stop: string };
 type ShiftLike = Timed & {
@@ -107,12 +106,7 @@ export function formatHoursOt(regularMs: number, otMs: number, showOt: boolean) 
   return `${formatHours(regularMs)}/${formatHours(otMs)}`;
 }
 
+/** `slot` on the company-zone calendar day that holds `day`. */
 export function slotInstant(day: Date, slot: number, timezone: string) {
-  const daysAhead = Math.floor(slot / SLOTS_PER_DAY);
-  const slotInDay = slot % SLOTS_PER_DAY;
-  const target = addDays(day, daysAhead);
-  const minutes = slotInDay * SLOT_MINUTES;
-  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
-  const mm = String(minutes % 60).padStart(2, "0");
-  return fromZonedTime(`${format(target, "yyyy-MM-dd")}T${hh}:${mm}:00`, timezone);
+  return zonedSlotInstant(zonedDayKey(day, timezone), slot, timezone);
 }

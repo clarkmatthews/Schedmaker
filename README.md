@@ -130,7 +130,8 @@ Settings:
 | --- | --- |
 | Company | Name, default timezone, week-start day |
 | Hours | Templates and the location’s assigned window |
-| Scheduling | Historical lock, US state, meal rules, overtime rules |
+| Scheduling | Historical lock, US state, meal rules, overtime rules, fair workweek rules, availability and shift swap switches |
+| Staffing and shifts | Head count per job by weekday and hour, shift shapes (Open/Mid/Close), and min/max shift length |
 | Teams | Team identity, jobs, colors, and each job’s default hourly rate |
 | Responsibilities | Shared duties |
 | People | Directory, home store, jobs, override hourly rate, loans, and who manages other stores |

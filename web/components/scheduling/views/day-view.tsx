@@ -1,6 +1,7 @@
 "use client";
 
-import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
+import { zonedMinutesOfDay } from "@/lib/scheduling/zoned";
 import { hoursForDay, visibleRange, type HoursTemplateView } from "@/lib/scheduling/hours";
 import { DAY_LANE_HEIGHT, DAY_ROW_PAD, laneLayout } from "@/lib/scheduling/lanes";
 import {
@@ -182,7 +183,7 @@ export function DayView({
     <div className="space-y-2">
       {closed ? (
         <p className="rounded-md border border-border bg-white px-3 py-2 text-sm text-muted">
-          This location is closed on {format(day, "EEEE")}.
+          This location is closed on {formatInTimeZone(day, timezone, "EEEE")}.
         </p>
       ) : null}
       <div className="overflow-auto rounded-lg border border-neutral-400 bg-white">
@@ -213,7 +214,7 @@ export function DayView({
                 </button>
               ) : null}
               {onCopyLast ? <HelpTip topic="copyLastWeek" tone="onDark" /> : null}
-              {format(day, "EEE d")}
+              {formatInTimeZone(day, timezone, "EEE d")}
             </div>
             <div className="relative min-h-10 flex-1">
               {marks.map((slot) => (
@@ -376,6 +377,7 @@ export function DayView({
                       new Date(shift.stop),
                       range.startSlot,
                       range.endSlot,
+                      (date) => zonedMinutesOfDay(date, timezone),
                     );
                     return (
                       <div

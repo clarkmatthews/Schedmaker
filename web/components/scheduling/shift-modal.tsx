@@ -1,6 +1,7 @@
 "use client";
 
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import { Button } from "@/components/ui/button";
 import { HelpTip } from "@/components/ui/help-tip";
 import { FieldError, Label, Select } from "@/components/ui/input";
@@ -32,6 +33,7 @@ export type ShiftDraft = {
 export function ShiftModal({
   draft,
   weekDays,
+  timezone,
   workers,
   jobs,
   responsibilities,
@@ -46,6 +48,7 @@ export function ShiftModal({
 }: {
   draft: ShiftDraft;
   weekDays: Date[];
+  timezone: string;
   workers: CalendarWorker[];
   jobs: CalendarJob[];
   responsibilities: CalendarResponsibility[];
@@ -61,8 +64,8 @@ export function ShiftModal({
   const hoursWindow = scheduleWindowForDateKeys(hoursTemplate, draft.days);
   const hoursConfigured = Boolean(hoursTemplate);
   const closedLabels = weekDays
-    .filter((day) => hoursWindow?.closedDateKeys.includes(format(day, "yyyy-MM-dd")))
-    .map((day) => format(day, "EEE"));
+    .filter((day) => hoursWindow?.closedDateKeys.includes(formatInTimeZone(day, timezone, "yyyy-MM-dd")))
+    .map((day) => formatInTimeZone(day, timezone, "EEE"));
   const hoursValid =
     !hoursConfigured ||
     Boolean(
@@ -143,7 +146,7 @@ export function ShiftModal({
             <Label>Days</Label>
             <div className="flex flex-wrap gap-1.5">
               {weekDays.map((day) => {
-                const key = format(day, "yyyy-MM-dd");
+                const key = formatInTimeZone(day, timezone, "yyyy-MM-dd");
                 const active = draft.days.includes(key);
                 const closed = Boolean(hoursForDateKey(hoursTemplate, key)?.closed);
                 return (
@@ -156,7 +159,7 @@ export function ShiftModal({
                     } ${closed && !active ? "opacity-50" : ""}`}
                     onClick={() => toggleDay(key)}
                   >
-                    {format(day, "EEE")}
+                    {formatInTimeZone(day, timezone, "EEE")}
                   </button>
                 );
               })}

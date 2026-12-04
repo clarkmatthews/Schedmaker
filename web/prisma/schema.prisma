@@ -90,6 +90,10 @@ model Company {
   responsibilitiesEnabled Boolean @default(true)
   shiftSwapEnabled Boolean @default(false)
   availabilityEnabled Boolean @default(true)
+  /// { minHours, maxHours } for one shift. Used by the schedule generator.
+  shiftLengthRules       Json?
+  /// Fair workweek / predictive scheduling settings for this location.
+  fairWorkweekRules      Json?
 
   teams            Team[]
   directory        Directory[]
@@ -100,6 +104,7 @@ model Company {
   hoursTemplates   HoursTemplate[]  @relation("OwnedHours")
   swapOffers       ShiftSwapOffer[]
   swapClaims       ShiftSwapClaim[]
+  shiftShapes      ShiftShape[]
 }
 
 model MmsScheduleShare {
@@ -144,8 +149,36 @@ model Job {
   shifts           Shift[]
   responsibilities JobResponsibility[]
   employees        EmployeeJob[]
+  staffing         StaffingRequirement[]
 
   @@index([teamId])
+}
+
+/// How many people a job needs during one hour of one weekday (company time).
+model StaffingRequirement {
+  id      String @id @default(uuid()) @db.Uuid
+  jobId   String @db.Uuid
+  job     Job    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  weekday String
+  hour    Int
+  count   Int
+
+  @@unique([jobId, weekday, hour])
+}
+
+/// A typical shift pattern (Open, Mid, Close) the generator can use.
+model ShiftShape {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name      String
+  startSlot Int
+  endSlot   Int
+  jobIds    String[] @db.Uuid
+  weekdays  String[]
+  createdAt DateTime @default(now())
+
+  @@index([companyId])
 }
 
 model EmployeeJob {
@@ -322,6 +355,9 @@ model Directory {
   deactivated      Boolean @default(false)
   mealBreakWaiver  Boolean @default(false)
   hourlyRate       Decimal? @db.Decimal(8, 2)
+  minWeeklyHours       Decimal? @db.Decimal(5, 2)
+  maxWeeklyHours       Decimal? @db.Decimal(5, 2)
+  preferredWeeklyHours Decimal? @db.Decimal(5, 2)
   company      Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   role         Role    @relation(fields: [roleId], references: [id], onDelete: Restrict)
