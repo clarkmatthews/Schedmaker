@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/solve.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules/**,.next/**,app/**,components/**,lib/**,prisma/**,public/**,docs/**,tmp/**}"
+    }
+  }
+}
