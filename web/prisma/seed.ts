@@ -1,9 +1,11 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { addDays, setHours, startOfWeek } from "date-fns";
+
 import { CA_MEAL_RULES, CA_OVERTIME_RULES } from "../lib/scheduling/labor-rules";
 import { CA_MINOR_RULES } from "../lib/scheduling/minor-rules";
 import { ADMINISTRATOR_SYSTEM_KEY, ensureDefaultRoles } from "../lib/roles";
+import { weekRange } from "../lib/scheduling/range";
+import { addDateKey, zonedSlotInstant } from "../lib/scheduling/zoned";
 
 const prisma = new PrismaClient();
 
@@ -161,6 +163,21 @@ async function main() {
     }
   }
 
+  // Each employee needs a job on the team to appear on the schedule and in
+  // the shift's employee list.
+  const primaryJobs = [
+    { user: alice, job: jobs[0]! },
+    { user: bob, job: jobs[1]! },
+    { user: cara, job: jobs[2]! },
+  ];
+  for (const { user, job } of primaryJobs) {
+    await prisma.employeeJob.upsert({
+      where: { userId_jobId: { userId: user.id, jobId: job.id } },
+      update: { primary: true },
+      create: { userId: user.id, jobId: job.id, primary: true },
+    });
+  }
+
   const restaurantHours =
     (await prisma.hoursTemplate.findFirst({
       where: { companyId: company.id, name: "Restaurant hours" },
@@ -197,9 +214,12 @@ async function main() {
     });
   }
 
-  const monday = startOfWeek(new Date(), { weekStartsOn: 1 });
+  // Demo shifts this week, in the company's time zone (not the clock of the
+  // machine running the seed).
+  const timezone = company.defaultTimezone;
+  const week = weekRange(new Date(), company.defaultDayWeekStarts, timezone);
   const existingShifts = await prisma.shift.count({
-    where: { teamId: team.id, start: { gte: monday } },
+    where: { teamId: team.id, start: { gte: week.start } },
   });
   if (existingShifts === 0) {
     const assignments = [
@@ -212,14 +232,14 @@ async function main() {
     ];
     await prisma.shift.createMany({
       data: assignments.map((row) => {
-        const day = addDays(monday, row.day);
+        const dayKey = addDateKey(week.startKey, row.day);
         return {
           teamId: team.id,
           userId: row.user.id,
-          jobId: row.job.id,
+          jobId: row.job!.id,
           published: true,
-          start: setHours(day, row.startHour),
-          stop: setHours(day, row.stopHour),
+          start: zonedSlotInstant(dayKey, row.startHour * 4, timezone),
+          stop: zonedSlotInstant(dayKey, row.stopHour * 4, timezone),
         };
       }),
     });
