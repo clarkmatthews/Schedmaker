@@ -24,6 +24,10 @@ import {
   parseFairWorkweekRules,
 } from "@/lib/scheduling/generator-rules";
 import { onClockMs } from "@/lib/scheduling/totals";
+import { WEEKDAYS } from "@/lib/utils";
+import { addDateKey, weekdayIndexOfKey } from "@/lib/scheduling/zoned";
+import { requestAppliesOn, toRequestView } from "@/lib/generator/requests";
+import type { StaffingRow } from "@/lib/scheduling/coverage";
 
 export default async function SchedulingPage({
   params,
@@ -355,8 +359,50 @@ export default async function SchedulingPage({
     if (lastHere) weeklyMaxWarnings.set(lastHere.id, warning);
   }
 
+  // Staffing need per job and hour, shown under the schedule for editors.
+  const weekKeys = Array.from({ length: 7 }, (_, index) => addDateKey(weekBounds.startKey, index));
+  const [staffingCells, staffingRequests] = canEditSchedule
+    ? await Promise.all([
+        prisma.staffingRequirement.findMany({
+          where: { jobId: { in: team.jobs.map((job) => job.id) }, count: { gt: 0 } },
+          select: { jobId: true, weekday: true, hour: true, count: true },
+        }),
+        prisma.scheduleRequest.findMany({
+          where: {
+            companyId,
+            active: true,
+            kind: "staffing_change",
+            OR: [{ teamId: null }, { teamId }],
+            startDate: { lte: new Date(`${weekKeys[6]}T00:00:00Z`) },
+            endDate: { gte: new Date(`${weekKeys[0]}T00:00:00Z`) },
+          },
+        }),
+      ])
+    : [[], []];
+  const staffingRows: StaffingRow[] = team.jobs.flatMap((job) => {
+    const byDay: Record<string, number[]> = {};
+    for (const dayKey of weekKeys) {
+      const weekday = WEEKDAYS[weekdayIndexOfKey(dayKey)];
+      const row = Array.from({ length: 24 }, () => 0);
+      for (const cell of staffingCells) {
+        if (cell.jobId === job.id && cell.weekday === weekday && cell.hour >= 0 && cell.hour < 24) row[cell.hour] = cell.count;
+      }
+      for (const raw of staffingRequests) {
+        const request = toRequestView(raw);
+        if (!request || request.jobId !== job.id || !requestAppliesOn(request, dayKey)) continue;
+        const from = Math.floor((request.params.startSlot ?? 0) / 4);
+        const to = Math.ceil((request.params.endSlot ?? 96) / 4);
+        for (let hour = from; hour < to && hour < 24; hour += 1) row[hour] = Math.max(0, row[hour]! + (request.params.count ?? 0));
+      }
+      byDay[dayKey] = row;
+    }
+    const any = Object.values(byDay).some((row) => row.some((count) => count > 0));
+    return any ? [{ jobId: job.id, name: job.name, color: job.color, byDay }] : [];
+  });
+
   return (
     <CalendarShell
+      staffing={staffingRows}
       companyId={companyId}
       teamId={teamId}
       view={view}

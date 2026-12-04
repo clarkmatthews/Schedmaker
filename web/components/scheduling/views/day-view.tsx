@@ -20,6 +20,7 @@ import {
   type ViewBy,
 } from "@/components/scheduling/types";
 import { shiftDragGrabOffsetPx } from "@/lib/scheduling/shift-drag";
+import { dayCoverage, dayKeyOf, hourlyCoverage, type StaffingRow } from "@/lib/scheduling/coverage";
 import {
   formatHours,
   formatHoursOt,
@@ -134,7 +135,9 @@ export function DayView({
   overtimeEnabled = false,
   copyLastTitle,
   onCopyLast,
+  staffing = [],
 }: {
+  staffing?: StaffingRow[];
   day: Date;
   rows: CalendarRow[];
   viewBy: ViewBy;
@@ -178,6 +181,12 @@ export function DayView({
   });
   const grandRegular = allShifts.reduce((sum, shift) => sum + (shift.regularMs ?? 0), 0);
   const grandOt = allShifts.reduce((sum, shift) => sum + (shift.otMs ?? 0), 0);
+  const dayKey = dayKeyOf(day, timezone);
+  const staffingRows = staffing.map((job) => {
+    const need = job.byDay[dayKey];
+    const scheduled = hourlyCoverage(allShifts, job.jobId, dayKey, timezone);
+    return { job, need, scheduled, ...dayCoverage(need, scheduled) };
+  });
 
   return (
     <div className="space-y-2">
@@ -444,6 +453,38 @@ export function DayView({
               {formatHoursOt(grandRegular, grandOt, overtimeEnabled)}
             </div>
           </div>
+          {staffingRows.map(({ job, need, scheduled, needed, covered }, index) => (
+            <div key={job.jobId} className={`flex border-t border-neutral-300 bg-neutral-50${index === 0 ? " border-t-2" : ""}`}>
+              <div className="flex w-36 shrink-0 items-center gap-1.5 px-3 py-1 text-xs font-medium">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: `#${job.color}` }} />
+                {job.name} needed
+                {index === 0 ? <HelpTip topic="staffingRows" /> : null}
+              </div>
+              <div className="relative min-h-7 flex-1">
+                {marks.map((slot) => {
+                  const hour = Math.floor(slot / 4);
+                  const want = need?.[hour] ?? 0;
+                  const have = scheduled[hour] ?? 0;
+                  return (
+                    <div
+                      key={slot}
+                      className={`absolute top-0 flex h-full items-center justify-center border-l border-neutral-300 text-[11px] tabular-nums ${want === 0 ? "text-muted" : have < want ? "bg-red-50 font-medium text-red-700" : "bg-emerald-50 text-emerald-700"}`}
+                      style={{
+                        left: `${((slot - range.startSlot) / span) * 100}%`,
+                        width: `${(4 / span) * 100}%`,
+                      }}
+                      title={`${have} scheduled, ${want} needed`}
+                    >
+                      {want === 0 && have === 0 ? "" : `${have}/${want}`}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="sticky right-0 z-10 flex w-24 shrink-0 items-center justify-end border-l border-neutral-400 bg-neutral-50 px-2 text-xs tabular-nums">
+                {covered}/{needed}h
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

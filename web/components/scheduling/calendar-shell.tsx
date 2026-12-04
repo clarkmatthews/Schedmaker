@@ -35,6 +35,7 @@ import { WeekView } from "@/components/scheduling/views/week-view";
 import { DayView } from "@/components/scheduling/views/day-view";
 import { LaborSummary } from "@/components/scheduling/labor-summary";
 import { GenerateDialog } from "@/components/scheduling/generate-dialog";
+import type { StaffingRow } from "@/lib/scheduling/coverage";
 import { WhyThisShift } from "@/components/scheduling/why-this-shift";
 import { availabilityBars, type UnavailableEntry } from "@/lib/scheduling/availability";
 import { isLatePublish, type FairWorkweekRules } from "@/lib/scheduling/generator-rules";
@@ -71,6 +72,7 @@ export function CalendarShell({
   responsibilitiesEnabled = true,
   canEdit = false,
   fairWorkweek = null,
+  staffing = [],
 }: {
   companyId: string;
   teamId: string;
@@ -90,6 +92,8 @@ export function CalendarShell({
   responsibilitiesEnabled?: boolean;
   canEdit?: boolean;
   fairWorkweek?: FairWorkweekRules | null;
+  /** Staffing need per job and hour, shown under the schedule. */
+  staffing?: StaffingRow[];
 }) {
   const router = useRouter();
   const date = parseISO(dateIso);
@@ -450,6 +454,7 @@ export function CalendarShell({
           onPlace={canEdit ? place : undefined}
           hoursTemplate={hoursTemplate}
           overtimeEnabled={overtimeEnabled}
+          staffing={canEdit ? staffing : []}
           copyLastTitle={canEdit ? copyLastTitle : undefined}
           onCopyLast={canEdit ? () => setCopyConfirmOpen(true) : undefined}
         />
@@ -466,6 +471,7 @@ export function CalendarShell({
           onPlace={canEdit ? place : undefined}
           onSelectDay={(day) => goTo("day", day)}
           overtimeEnabled={overtimeEnabled}
+          staffing={canEdit ? staffing : []}
           copyLastTitle={canEdit ? copyLastTitle : undefined}
           onCopyLast={canEdit ? () => setCopyConfirmOpen(true) : undefined}
         />

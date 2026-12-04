@@ -12,6 +12,7 @@ import {
 import { formatHoursOt, uniqueEmployeeCount } from "@/lib/scheduling/totals";
 import { LoanedMark } from "@/components/scheduling/loaned-mark";
 import { HelpTip } from "@/components/ui/help-tip";
+import { dayCoverage, dayKeyOf, hourlyCoverage, type StaffingRow } from "@/lib/scheduling/coverage";
 
 export function WeekView({
   days,
@@ -27,7 +28,9 @@ export function WeekView({
   overtimeEnabled = false,
   copyLastTitle,
   onCopyLast,
+  staffing = [],
 }: {
+  staffing?: StaffingRow[];
   days: Date[];
   rows: CalendarRow[];
   viewBy: ViewBy;
@@ -55,6 +58,19 @@ export function WeekView({
   });
   const grandRegular = dayTotals.reduce((sum, item) => sum + item.regularMs, 0);
   const grandOt = dayTotals.reduce((sum, item) => sum + item.otMs, 0);
+  const allShifts = days.flatMap((day) => rows.flatMap((row) => shiftsFor(row.id, day)));
+  const staffingCells = staffing.map((job) => {
+    const cells = days.map((day) => {
+      const dayKey = dayKeyOf(day, timezone);
+      return { day, ...dayCoverage(job.byDay[dayKey], hourlyCoverage(allShifts, job.jobId, dayKey, timezone)) };
+    });
+    return {
+      job,
+      cells,
+      needed: cells.reduce((sum, cell) => sum + cell.needed, 0),
+      covered: cells.reduce((sum, cell) => sum + cell.covered, 0),
+    };
+  });
 
   return (
     <div className="overflow-auto rounded-lg border border-border bg-white">
@@ -206,6 +222,29 @@ export function WeekView({
               {formatHoursOt(grandRegular, grandOt, overtimeEnabled)}
             </td>
           </tr>
+          {staffingCells.map(({ job, cells, needed, covered }, index) => (
+            <tr key={job.jobId} className={`border-t border-border bg-neutral-50${index === 0 ? " border-t-2 border-t-neutral-300" : ""}`}>
+              <td className="sticky left-0 z-10 bg-neutral-50 px-3 py-1.5 text-xs font-medium">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: `#${job.color}` }} />
+                  {job.name} needed
+                  {index === 0 ? <HelpTip topic="staffingRows" /> : null}
+                </span>
+              </td>
+              {cells.map((cell) => (
+                <td
+                  key={cell.day.toISOString()}
+                  className={`border-l border-border px-3 py-1.5 text-center text-xs tabular-nums ${cell.needed === 0 ? "text-muted" : cell.short > 0 ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}
+                  title={cell.needed ? `${cell.covered} of ${cell.needed} needed person-hours scheduled` : "No staffing need"}
+                >
+                  {cell.needed === 0 ? "–" : cell.short > 0 ? `${cell.short}h short` : "Covered"}
+                </td>
+              ))}
+              <td className="sticky right-0 z-10 border-l border-border bg-neutral-50 px-3 py-1.5 text-right text-xs tabular-nums">
+                {covered}/{needed}h
+              </td>
+            </tr>
+          ))}
         </tfoot>
       </table>
     </div>

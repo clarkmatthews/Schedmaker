@@ -214,6 +214,33 @@ async function main() {
     });
   }
 
+  // Default staffing for trying Generate week: during business hours every day,
+  // 3 Servers, 1 Cook and 1 Host. Left alone once the team has any staffing.
+  const staffingRows = await prisma.staffingRequirement.count({
+    where: { jobId: { in: jobs.map((job) => job.id) } },
+  });
+  if (staffingRows === 0) {
+    const hoursDays = await prisma.hoursTemplateDay.findMany({
+      where: { templateId: company.hoursTemplateId ?? restaurantHours.id },
+    });
+    const perJob = [
+      { job: jobs[0]!, count: 3 },
+      { job: jobs[1]!, count: 1 },
+      { job: jobs[2]!, count: 1 },
+    ];
+    const data = hoursDays.flatMap((day) => {
+      if (day.closed) return [];
+      const open = day.businessStartSlot ?? day.scheduleStartSlot;
+      const close = day.businessEndSlot ?? day.scheduleEndSlot;
+      const hours: number[] = [];
+      for (let hour = Math.ceil(open / 4); (hour + 1) * 4 <= close && hour < 24; hour += 1) hours.push(hour);
+      return perJob.flatMap(({ job, count }) =>
+        hours.map((hour) => ({ jobId: job.id, weekday: day.weekday, hour, count })),
+      );
+    });
+    await prisma.staffingRequirement.createMany({ data });
+  }
+
   // Demo shifts this week, in the company's time zone (not the clock of the
   // machine running the seed).
   const timezone = company.defaultTimezone;
