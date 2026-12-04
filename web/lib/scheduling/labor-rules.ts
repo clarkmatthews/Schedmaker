@@ -368,3 +368,33 @@ export function sumOvertimeSplit(shifts: Array<OvertimeSplit & { start: string; 
     { regularMs: 0, otMs: 0 },
   );
 }
+
+/**
+ * Meal breaks the schedule generator adds to a new shift so it meets the meal
+ * rules: each required meal, full length, starting before its deadline.
+ * Offsets and lengths are minutes from the shift start, on 15-minute steps.
+ */
+export function mealBreaksFor(shiftMinutes: number, rules: MealRules | null) {
+  if (!rules?.enabled) return [];
+  const step = 15;
+  const roundUp = (value: number) => Math.ceil(value / step) * step;
+  const breaks: { offsetMinutes: number; durationMinutes: number }[] = [];
+  if (shiftMinutes > rules.firstAfterHours * 60) {
+    const duration = roundUp(rules.firstMinutes);
+    const latest = Math.floor((rules.firstStartByHours * 60) / step) * step - step;
+    const middle = Math.floor((shiftMinutes / 2 - duration / 2) / step) * step;
+    const offset = Math.max(step, Math.min(middle, latest));
+    breaks.push({ offsetMinutes: offset, durationMinutes: duration });
+  }
+  if (shiftMinutes > rules.secondAfterHours * 60) {
+    const duration = roundUp(rules.secondMinutes);
+    const first = breaks[0];
+    const earliest = first ? first.offsetMinutes + first.durationMinutes + 2 * 60 : step;
+    const latest = Math.floor((rules.secondStartByHours * 60) / step) * step - step;
+    const offset = Math.min(Math.max(earliest, latest - 60), latest, shiftMinutes - duration - step);
+    if (offset > (first ? first.offsetMinutes + first.durationMinutes : 0)) {
+      breaks.push({ offsetMinutes: offset, durationMinutes: duration });
+    }
+  }
+  return breaks;
+}

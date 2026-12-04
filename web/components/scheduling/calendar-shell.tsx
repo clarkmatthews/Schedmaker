@@ -34,6 +34,8 @@ import {
 import { WeekView } from "@/components/scheduling/views/week-view";
 import { DayView } from "@/components/scheduling/views/day-view";
 import { LaborSummary } from "@/components/scheduling/labor-summary";
+import { GenerateDialog } from "@/components/scheduling/generate-dialog";
+import { WhyThisShift } from "@/components/scheduling/why-this-shift";
 import { availabilityBars, type UnavailableEntry } from "@/lib/scheduling/availability";
 import { isLatePublish, type FairWorkweekRules } from "@/lib/scheduling/generator-rules";
 import type {
@@ -101,6 +103,7 @@ export function CalendarShell({
   const [error, setError] = useState<string | null>(null);
   const [copyConfirmOpen, setCopyConfirmOpen] = useState(false);
   const [copyPending, setCopyPending] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
 
   const allPublished = shifts.length > 0 && shifts.every((s) => s.published);
 
@@ -194,6 +197,7 @@ export function CalendarShell({
       published: shift.published,
       breaks: breaksFromShift(shift.start, shift.breaks),
       responsibilityIds: shift.responsibilityIds,
+      generated: shift.generated,
     });
     setError(null);
   }
@@ -365,6 +369,14 @@ export function CalendarShell({
             </Select>
             <HelpTip topic="viewBy" />
           </div>
+          {canEdit && view === "week" ? (
+            <div className="flex items-center gap-1">
+              <Button type="button" variant="outline" onClick={() => setGenerateOpen(true)}>
+                Generate week
+              </Button>
+              <HelpTip topic="generateWeek" />
+            </div>
+          ) : null}
           {canEdit ? (
             <div className="flex items-center gap-1">
               <Button
@@ -488,6 +500,16 @@ export function CalendarShell({
         </div>
       ) : null}
 
+      {generateOpen ? (
+        <GenerateDialog
+          companyId={companyId}
+          teamId={teamId}
+          weekStartKey={formatInTimeZone(weekStart, timezone, "yyyy-MM-dd")}
+          onClose={() => setGenerateOpen(false)}
+          onChanged={() => router.refresh()}
+        />
+      ) : null}
+
       {draft ? (
         <ShiftModal
           draft={draft}
@@ -514,7 +536,11 @@ export function CalendarShell({
                 }
               : undefined
           }
-        />
+        >
+          {draft.shiftId && draft.generated ? (
+            <WhyThisShift companyId={companyId} teamId={teamId} shiftId={draft.shiftId} />
+          ) : null}
+        </ShiftModal>
       ) : null}
     </div>
   );

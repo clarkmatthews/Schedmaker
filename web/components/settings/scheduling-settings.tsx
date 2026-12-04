@@ -37,6 +37,7 @@ type SavedScheduling = {
   locked: boolean;
   availabilityEnabled: boolean;
   shiftSwapEnabled: boolean;
+  aiEnabled: boolean;
   state: string;
   rules: MealRules;
   otRules: OvertimeRules;
@@ -52,6 +53,8 @@ export function SchedulingSettings({
   lockHistoricalSchedule,
   availabilityEnabled,
   shiftSwapEnabled,
+  aiEnabled,
+  aiConfigured,
   laborState,
   mealRules,
   overtimeRules,
@@ -63,6 +66,9 @@ export function SchedulingSettings({
   lockHistoricalSchedule: boolean;
   availabilityEnabled: boolean;
   shiftSwapEnabled: boolean;
+  aiEnabled: boolean;
+  /** Whether the server has an Anthropic API key. */
+  aiConfigured: boolean;
   laborState: string;
   mealRules: unknown;
   overtimeRules: unknown;
@@ -74,6 +80,7 @@ export function SchedulingSettings({
   const [locked, setLocked] = useState(saved?.locked ?? lockHistoricalSchedule);
   const [availability, setAvailability] = useState(saved?.availabilityEnabled ?? availabilityEnabled);
   const [swaps, setSwaps] = useState(saved?.shiftSwapEnabled ?? shiftSwapEnabled);
+  const [ai, setAi] = useState(saved?.aiEnabled ?? aiEnabled);
   const [state, setState] = useState(saved?.state ?? laborState);
   const [rules, setRules] = useState<MealRules>(
     saved?.rules ?? parseMealRules(mealRules) ?? mealRulesForState(laborState),
@@ -121,6 +128,7 @@ export function SchedulingSettings({
         formData.set("lockHistoricalSchedule", locked ? "true" : "false");
         formData.set("availabilityEnabled", availability ? "true" : "false");
         formData.set("shiftSwapEnabled", swaps ? "true" : "false");
+        formData.set("aiEnabled", ai ? "true" : "false");
         formData.set("laborState", state);
         formData.set("mealRules", JSON.stringify(rules));
         formData.set("overtimeRules", JSON.stringify(otRules));
@@ -135,6 +143,7 @@ export function SchedulingSettings({
           locked,
           availabilityEnabled: availability,
           shiftSwapEnabled: swaps,
+          aiEnabled: ai,
           state,
           rules: structuredClone(rules),
           otRules: structuredClone(otRules),
@@ -204,6 +213,32 @@ export function SchedulingSettings({
               A manager with Shift Swap edit approves before the shift changes hands.
               While this is off, shift swapping is hidden for everyone at this company.
             </span>
+          </span>
+        </label>
+      </div>
+      <div className="rounded-md border border-border p-4">
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={ai}
+            disabled={!aiConfigured && !ai}
+            onChange={(event) => setAi(event.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-ink">Enable AI assistant</span>
+            <span className="mt-1 block text-muted">
+              In Generate week, managers can type a request in plain English (“Maria can’t close
+              Tuesdays”) and confirm what it understood, and can ask why a generated shift went to
+              someone. It uses Claude from Anthropic. Employee names, job and shift names, dates and
+              shift times are sent; pay rates, phone numbers and email addresses are not. The schedule
+              generator itself works without it.
+            </span>
+            {!aiConfigured ? (
+              <span className="mt-1 block text-amber-700">
+                Not available yet: the server has no ANTHROPIC_API_KEY.
+              </span>
+            ) : null}
           </span>
         </label>
       </div>

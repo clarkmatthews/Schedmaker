@@ -130,8 +130,8 @@ Settings:
 | --- | --- |
 | Company | Name, default timezone, week-start day |
 | Hours | Templates and the location’s assigned window |
-| Scheduling | Historical lock, US state, meal rules, overtime rules, fair workweek rules, availability and shift swap switches |
-| Staffing and shifts | Head count per job by weekday and hour, shift shapes (Open/Mid/Close), and min/max shift length |
+| Scheduling | Historical lock, US state, meal rules, overtime rules, fair workweek rules, availability, shift swap and AI assistant switches |
+| Staffing and shifts | Head count per job by weekday and hour, shift shapes (Open/Mid/Close), min/max shift length, and the requests Generate week follows |
 | Teams | Team identity, jobs, colors, and each job’s default hourly rate |
 | Responsibilities | Shared duties |
 | People | Directory, home store, jobs, override hourly rate, loans, and who manages other stores |
@@ -184,6 +184,11 @@ docker compose up -d
 | `AUTH_SECRET` | `openssl rand -hex 32` | A different value |
 | `AUTH_URL` | `https://your-domain` | Leave unset; links use the deployment's own URL |
 | `MAILGUN_*`, `TWILIO_*` | As needed | Optional |
+| `ANTHROPIC_API_KEY` | Optional. Turns on the AI assistant (Claude Haiku) for companies that switch it on | Optional |
+| `SOLVER_SECRET` | Optional. When unset, the app and the solver function derive a shared secret from `AUTH_SECRET` | Optional |
+| `SOLVER_URL` | Leave unset; the app calls its own `/api/solve` | Leave unset |
+
+The schedule generator runs as a Python function (`web/api/solve.py`, OR-Tools) in the same project, and Vercel installs `web/requirements.txt` for it. On protected preview deployments, turn on **Protection Bypass for Automation** (Settings → Deployment Protection) so the app can call its own solver. In local development there is no Python function: set `SOLVER_URL` to a deployed `/api/solve` and `SOLVER_SECRET` to the same value as there.
 
 Do not run the seed against production: it creates demo accounts with known passwords. Vercel's servers run on UTC, and the app works in each company's own time zone, so no time zone setting is needed. On Vercel, unconfigured MMS messages go to the function log, and the preview image is not kept.
 

@@ -11,6 +11,9 @@ import { SettingsAccordion } from "@/components/settings/settings-accordion";
 import { TeamSettings } from "@/components/settings/team-settings";
 import { HoursSettings } from "@/components/settings/hours-settings";
 import { SchedulingSettings } from "@/components/settings/scheduling-settings";
+import { aiConfigured } from "@/lib/ai/client";
+import { ScheduleRequests } from "@/components/settings/schedule-requests";
+import { zonedTodayKey } from "@/lib/scheduling/zoned";
 import { MmsSettings } from "@/components/settings/mms-settings";
 import { RolesSettings } from "@/components/settings/roles-settings";
 import { StaffingSettings } from "@/components/settings/staffing-settings";
@@ -69,6 +72,18 @@ export default async function CompanySettingsPage({
           select: { jobId: true, weekday: true, hour: true, count: true },
         })
       : [];
+  const scheduleRequests =
+    section === "staffing"
+      ? await prisma.scheduleRequest.findMany({
+          where: {
+            companyId,
+            active: true,
+            endDate: { gte: new Date(`${zonedTodayKey(company.defaultTimezone || "UTC")}T00:00:00Z`) },
+          },
+          orderBy: { startDate: "asc" },
+          select: { id: true, summary: true, sourceText: true },
+        })
+      : [];
   const assignedHours = company.hoursTemplates.find(
     (template) => template.id === company.hoursTemplateId,
   );
@@ -115,6 +130,8 @@ export default async function CompanySettingsPage({
               lockHistoricalSchedule={company.lockHistoricalSchedule}
               availabilityEnabled={company.availabilityEnabled}
               shiftSwapEnabled={company.shiftSwapEnabled}
+              aiEnabled={company.aiEnabled}
+              aiConfigured={aiConfigured()}
               laborState={company.laborState}
               mealRules={company.mealRules}
               overtimeRules={company.overtimeRules}
@@ -123,6 +140,7 @@ export default async function CompanySettingsPage({
             />
           ),
           staffing: (
+            <div className="space-y-10">
             <StaffingSettings
               companyId={companyId}
               teams={company.teams.map((team) => ({
@@ -143,6 +161,12 @@ export default async function CompanySettingsPage({
               }))}
               shiftLengthRules={parseShiftLengthRules(company.shiftLengthRules)}
             />
+            <ScheduleRequests
+              companyId={companyId}
+              requests={scheduleRequests}
+              canEdit={can(access, "staffing", "edit") || can(access, "schedule", "edit")}
+            />
+            </div>
           ),
           mms: (
             <MmsSettings

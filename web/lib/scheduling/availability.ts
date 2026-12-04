@@ -198,3 +198,22 @@ export function evaluateAvailabilityWarnings(
   }
   return warnings;
 }
+
+/**
+ * Unavailable time on one company-zone day for one person, as minute ranges
+ * from midnight (0–1440). Used by the schedule generator.
+ */
+export function unavailableWindows(entries: UnavailableEntry[], userId: string, dateKey: string) {
+  return entries
+    .filter((entry) => entry.userId === userId && applies(entry, dateKey))
+    .map((entry) => {
+      const allDay = entry.allDay || entry.startMinutes == null || entry.endMinutes == null;
+      return {
+        startMinutes: allDay ? 0 : entry.startMinutes!,
+        endMinutes: allDay ? 24 * 60 : entry.endMinutes!,
+        label: allDay
+          ? "unavailable all day"
+          : `unavailable ${formatMinutes(entry.startMinutes!)}–${formatMinutes(entry.endMinutes!)}`,
+      };
+    });
+}

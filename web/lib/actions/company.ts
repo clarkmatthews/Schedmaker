@@ -137,6 +137,7 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
     const lockHistoricalSchedule = String(formData.get("lockHistoricalSchedule") ?? "") === "true";
     const shiftSwapEnabled = String(formData.get("shiftSwapEnabled") ?? "") === "true";
     const availabilityEnabled = String(formData.get("availabilityEnabled") ?? "") === "true";
+    const aiEnabled = formData.has("aiEnabled") ? String(formData.get("aiEnabled")) === "true" : undefined;
     const laborState = String(formData.get("laborState") ?? "").trim().toUpperCase();
     let mealRules: Prisma.InputJsonValue | undefined;
     let overtimeRules: Prisma.InputJsonValue | undefined;
@@ -180,6 +181,7 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
         lockHistoricalSchedule,
         shiftSwapEnabled,
         availabilityEnabled,
+        ...(aiEnabled !== undefined ? { aiEnabled } : {}),
         laborState,
         ...(mealRules !== undefined ? { mealRules } : {}),
         ...(overtimeRules !== undefined ? { overtimeRules } : {}),

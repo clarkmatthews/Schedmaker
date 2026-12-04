@@ -445,6 +445,8 @@ export async function updateShiftAction(
           jobId,
           userId,
           published,
+          // An edited draft is the manager's now: Generate week keeps it.
+          generatedRunId: null,
           breaks: { create: nextBreaks },
           responsibilities: { create: responsibilityCreates(nextResponsibilityIds) },
         },
@@ -526,6 +528,7 @@ export async function placeShiftAction(
             stop,
             jobId,
             userId,
+            generatedRunId: null,
             breaks: { create: breaks.map(({ start: bStart, stop: bStop }) => ({ start: bStart, stop: bStop })) },
           },
         });

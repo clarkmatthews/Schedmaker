@@ -34,6 +34,7 @@ Schedule window and open hours are not the same thing. You might allow a 6:00 AM
 - **Enable Availability**: on by default. It lets people record when they cannot work and shows those times and warnings on the schedule. Turn it off to hide the Availability page, bars, and warnings for this company. See [How it decides](how-it-decides.md#availability-and-time-off).
 - **Fair workweek rules**: off by default. Predictive scheduling laws differ by city and industry, so turn this on only where one applies to this location. It sets how many days ahead the schedule should be published and the minimum hours off between shifts. See [How it decides](how-it-decides.md#warning-marks).
 - **Enable Shift Swapping**: lets employees offer published shifts to coworkers. A manager with Shift Swap Edit approves before the shift changes hands. While it is off, shift swapping is hidden for everyone at this company.
+- **Enable AI assistant**: off by default. It lets managers type scheduling requests in plain English in **Generate week** and read a short explanation of why a generated shift went to someone. It uses Claude from Anthropic, and only works when the server has an Anthropic API key. Employee names, job and shift-shape names, dates and shift times are sent. Pay rates, phone numbers and email addresses are not. The schedule generator works without it. See [How it decides](how-it-decides.md#ai-requests-and-explanations).
 
 ## Staffing and shifts
 
@@ -41,6 +42,10 @@ What the schedule generator aims at. Saving here does not change any shifts.
 
 - **Staffing needs**: pick a team and a weekday, then enter how many people each job needs in each hour (company time). The hours shown follow the assigned hours template. Tick other weekdays under **Also save this grid to** to copy the same grid to them.
 - **Shift shapes and lengths**: the shortest and longest shift to create, and your usual shifts (for example Open 6:00 AM–2:00 PM, Close 4:00 PM–12:00 AM). An end time earlier than the start means the shift ends the next day. Limit a shape to certain days or jobs, or leave them blank for any.
+
+- **Requests**: the time off, hour limits, requested shifts and staffing changes that **Generate week** follows, from today on. Managers add them from the Generate week dialog. **Remove** stops the generator from following one.
+
+The generator only creates shifts that end by midnight, so shapes that end the next day are not used yet.
 
 Restaurant managers have Edit here by default.
 

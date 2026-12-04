@@ -24,6 +24,8 @@ export type CalendarShift = {
   externalCompanyName?: string | null;
   loaned?: boolean;
   homeCompanyName?: string | null;
+  /** An untouched draft from Generate week. */
+  generated?: boolean;
 };
 
 export type CalendarJob = { id: string; name: string; color: string; primary?: boolean };

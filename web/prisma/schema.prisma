@@ -94,6 +94,8 @@ model Company {
   shiftLengthRules       Json?
   /// Fair workweek / predictive scheduling settings for this location.
   fairWorkweekRules      Json?
+  /// Lets managers use the Claude-powered request box and shift explanations.
+  aiEnabled              Boolean @default(false)
 
   teams            Team[]
   directory        Directory[]
@@ -105,6 +107,8 @@ model Company {
   swapOffers       ShiftSwapOffer[]
   swapClaims       ShiftSwapClaim[]
   shiftShapes      ShiftShape[]
+  scheduleRuns     ScheduleRun[]
+  scheduleRequests ScheduleRequest[]
 }
 
 model MmsScheduleShare {
@@ -207,10 +211,55 @@ model Shift {
   responsibilities ShiftResponsibility[]
   swapOffers       ShiftSwapOffer[]
   swapClaims       ShiftSwapClaim[]
+  /// Set while the shift is an untouched draft from the schedule generator.
+  generatedRunId   String?      @db.Uuid
+  generatedRun     ScheduleRun? @relation(fields: [generatedRunId], references: [id], onDelete: SetNull)
 
   @@index([teamId, start])
   @@index([userId])
   @@index([jobId])
+}
+
+/// One press of Generate week: what was asked, what came back, and why.
+model ScheduleRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @db.Uuid
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  teamId       String   @db.Uuid
+  weekStartKey String
+  createdById  String?  @db.Uuid
+  createdAt    DateTime @default(now())
+  status       String
+  summary      Json
+  /// Per created shift id: { lines: string[], ai?: string }.
+  facts        Json
+
+  shifts Shift[]
+
+  @@index([companyId, teamId, weekStartKey])
+}
+
+/// A confirmed scheduling request (from the AI request box) the generator follows.
+model ScheduleRequest {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @db.Uuid
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  teamId      String?  @db.Uuid
+  userId      String?  @db.Uuid
+  jobId       String?  @db.Uuid
+  /// unavailable | max_hours | min_hours | fixed_shift | staffing_change
+  kind        String
+  /// { weekdays?: number[], startSlot?, endSlot?, hours?, count? }
+  params      Json
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  sourceText  String   @default("")
+  summary     String
+  active      Boolean  @default(true)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([companyId, active])
 }
 
 model ShiftSwapOffer {

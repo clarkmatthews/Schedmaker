@@ -15,6 +15,10 @@ export const HELP_TOPICS = {
     title: "Publish",
     body: "New shifts start as drafts. Employees only see published shifts assigned to them. Publish day or week publishes every shift on a date that can still be changed. When today and earlier dates are locked, drafts on those days are deleted and the later days are published. Shifts already published on locked days stay as they are. Unpublish hides them again.",
   },
+  generateWeek: {
+    title: "Generate week",
+    body: "Fills this week with draft shifts from your staffing needs, shift shapes, hour limits, availability and labor rules. Published shifts, shifts you made or changed, and locked or past days are kept. Earlier generated drafts you have not touched are replaced. Needs nobody can cover become Unassigned shifts. Nothing is sent to staff until you publish.",
+  },
   printWeek: {
     title: "Print week",
     body: "Opens a printer-friendly page in a new tab. Employees who open it only see their own published shifts.",

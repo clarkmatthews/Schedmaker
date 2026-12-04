@@ -129,6 +129,11 @@ export function ShiftCard({
               </span>
             </span>
           ) : null}
+          {shift.generated ? (
+            <span className="shrink-0" title="Made by Generate week" aria-label="Generated">
+              ✦
+            </span>
+          ) : null}
           {startLabel}–{stopLabel}
           {shift.published ? null : compact ? (
             <span className="ml-1 uppercase">Draft</span>

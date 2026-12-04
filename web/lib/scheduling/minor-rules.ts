@@ -329,3 +329,49 @@ export function evaluateMinorWarnings(
 
   return warnings;
 }
+
+export type MinorDayLimits =
+  | { blocked: true; reason: string }
+  | {
+      blocked: false;
+      /** Minutes after company-zone midnight. */
+      earliestStartMinutes: number;
+      /** Minutes after company-zone midnight; can pass 24:00. */
+      latestEndMinutes: number;
+      dailyHours: number;
+      weeklyHours: number;
+    };
+
+/**
+ * What the minor rules allow one person on one day, for the schedule
+ * generator. Null when the rules do not apply (adult, no birth date, rules off).
+ * Uses the same bands as `evaluateMinorWarnings`.
+ */
+export function minorDayLimits(
+  birthDate: Date | null | undefined,
+  dateKey: string,
+  rules: MinorRules | null,
+  options: { timezone: string; weekStart: Date; weekEnd: Date },
+): MinorDayLimits | null {
+  if (!rules?.enabled || !birthDate || Number.isNaN(birthDate.getTime())) return null;
+  const age = ageOnDate(birthDate, dateKey);
+  if (age >= 18) return null;
+  if (age < rules.minWorkAge) {
+    return { blocked: true, reason: `under ${rules.minWorkAge}` };
+  }
+  const band = rules.bands.find((item) => age >= item.minAge && age <= item.maxAge);
+  if (!band) return null;
+  const schoolWeek = weekOverlapsSchoolYear(
+    options.weekStart,
+    options.weekEnd,
+    rules,
+    options.timezone,
+  );
+  return {
+    blocked: false,
+    earliestStartMinutes: band.earliestStartMinutes,
+    latestEndMinutes: latestAllowedMinutes(band, dateKey, rules),
+    dailyHours: dailyHourCap(band, dateKey, rules),
+    weeklyHours: schoolWeek ? band.schoolWeekHours : band.nonSchoolWeekHours,
+  };
+}

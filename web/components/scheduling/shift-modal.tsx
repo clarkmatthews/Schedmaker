@@ -28,6 +28,8 @@ export type ShiftDraft = {
   published: boolean;
   breaks: BreakInput[];
   responsibilityIds: string[];
+  /** An untouched draft from Generate week. */
+  generated?: boolean;
 };
 
 export function ShiftModal({
@@ -45,6 +47,7 @@ export function ShiftModal({
   onSave,
   onCopy,
   onDelete,
+  children,
 }: {
   draft: ShiftDraft;
   weekDays: Date[];
@@ -60,6 +63,8 @@ export function ShiftModal({
   onSave: () => void;
   onCopy: () => void;
   onDelete?: () => void;
+  /** Extra panel above the buttons, such as "Why this shift?". */
+  children?: React.ReactNode;
 }) {
   const hoursWindow = scheduleWindowForDateKeys(hoursTemplate, draft.days);
   const hoursConfigured = Boolean(hoursTemplate);
@@ -350,6 +355,7 @@ export function ShiftModal({
           {overlap ? (
             <p className="text-sm text-red-600">Breaks cannot overlap. Move or shorten one first.</p>
           ) : null}
+          {children}
           <FieldError message={error} />
           <div className="flex justify-between gap-2 pt-2">
             {draft.shiftId && onDelete ? (

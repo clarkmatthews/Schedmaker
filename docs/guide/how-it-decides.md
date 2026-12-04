@@ -72,6 +72,44 @@ Minor warnings need a birth date on the person’s account.
 
 **Late publish.** When Fair workweek rules are on, publishing a day or week that starts sooner than the advance-notice days asks you to confirm first.
 
+## Generate week
+
+**Generate week** on the week view fills that week of the team with draft shifts. It needs staffing needs in Company settings → Staffing and shifts.
+
+**What it keeps.** Published shifts, shifts you created, and generated shifts you have edited or moved all stay as they are and count toward coverage and hours. Days in the past, today when the historical lock is on, and closed days are skipped. Earlier generated drafts you have not touched are deleted and made again.
+
+**Hard rules.** The generator never breaks these:
+
+- Only people with a job on this team, scheduled in that job. Deactivated people are left out.
+- One shift per person per day, never on a day they already work (on any team or at another restaurant), and never overlapping another shift.
+- Inside the hours template's schedule window, and the shortest and longest shift length.
+- Not during their unavailable times or confirmed time-off requests.
+- Not above their maximum weekly hours (counting shifts elsewhere), or a manager's hour-limit request.
+- Minors: the minor rules' earliest start, latest end, and daily and weekly hours.
+- When Fair workweek rules are on, the minimum rest between shifts, also across other teams and restaurants.
+
+**Goals, most important first.** Cover every staffing need; give requested shifts; keep pay and overtime down; reach each person's minimum weekly hours, then get close to their preferred hours; use the saved shift shapes; use people's primary jobs; avoid more people than the need.
+
+**Meal breaks.** Each generated shift gets the meal breaks the meal rules require, placed to start in time. Coverage while someone is on a break is not counted yet.
+
+**Checking.** Before anything is saved, every generated shift goes through the same checks as a shift you make by hand: times, hours window, overlaps, and the meal, minor, availability, rest and weekly-maximum warnings. A shift that fails a hard check is saved as Unassigned and listed. Warning marks are listed in the result.
+
+**Needs nobody can cover** become Unassigned shifts for that job, so you can see them and fill them.
+
+Everything it makes is a draft. Nothing is sent to staff until you publish. Generated drafts have a small ✦. Open one and choose **Why this shift?** to see why it went to that person and why others did not.
+
+## AI requests and explanations
+
+When **Enable AI assistant** is on in Scheduling rules and the server has an Anthropic API key, Generate week has a **Describe a request** box. Type what you want in plain words, for example “Maria can’t close on Tuesdays this month” or “one more server Friday 6 to 9pm”.
+
+Claude reads the sentence and turns it into requests. The app, not the model, matches names to people, shapes to times and checks the dates, then shows one line per request. Nothing is saved until you press **Confirm**. If something is unclear, it asks instead of guessing.
+
+The requests the generator understands are: someone cannot work (days and times), at most or at least some weekly hours, a specific shift for someone, and more or fewer people for a job at some hours. Active requests are listed in Company settings → Staffing and shifts, where you can remove them.
+
+**Why this shift?** shows the facts the generator used (staffing need, shape, primary job, weekly hours, and why each other person who does that job did not get it). With the AI assistant on, Claude also writes them as a short paragraph, using only those facts.
+
+What is sent to Anthropic: employee names, job and shift-shape names, dates, shift times, and the text you type. Pay rates, phone numbers and email addresses are never sent.
+
 ## Times are in the company time zone
 
 Every shift time you pick, and every date on the calendar, is in the company’s time zone from Company settings. It does not matter where the server runs or what time zone your own computer uses. Copy last week keeps shifts at the same clock time when daylight saving time changes between the two weeks.
@@ -99,6 +137,6 @@ If email or text is not configured on the server, the app still saves the schedu
 ## Things the app does not do (yet)
 
 - Employees can say when they cannot work, but not when they would prefer to work. Weekly minimum, preferred, and maximum hours are set by a manager on the Employees page.
-- Staffing needs and shift shapes are saved, but nothing builds a schedule from them yet. They are the inputs for the schedule generator.
+- The schedule generator does not create shifts that end after midnight, and does not plan who covers the floor during breaks.
 - There is no recurring “every Tuesday” shift template. Copy last week is the bulk shortcut.
 - Break coverage (someone else watching the floor during a break) is not assigned in the shift window yet.

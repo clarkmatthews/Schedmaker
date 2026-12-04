@@ -409,6 +409,7 @@ export default async function SchedulingPage({
             start: shift.start.toISOString(),
             stop: shift.stop.toISOString(),
             published: shift.published,
+            generated: Boolean(shift.generatedRunId) && !shift.published,
             userId: assignedDeactivated ? null : shift.userId,
             jobId: shift.jobId,
             userName: assignedDeactivated
