@@ -13,6 +13,7 @@ import { consumeEmailToken, issueEmailToken } from "@/lib/tokens";
 import { notifyAccountExists, notifyActivation, notifyPasswordReset } from "@/lib/notifications";
 import { ActionError, requireSession } from "@/lib/permissions";
 import { hitRateLimit, isRateLimited, resetRateLimit } from "@/lib/rate-limit";
+import { safeCallbackPath } from "@/lib/safe-redirect";
 
 const MIN_PASSWORD_LENGTH = 8;
 const AUTH_RATE_LIMIT_MESSAGE = "Too many attempts. Try again in a few minutes.";
@@ -116,7 +117,11 @@ export async function loginAction(formData: FormData) {
     where: { email: { equals: email, mode: "insensitive" } },
     select: { mustChangePassword: true },
   });
-  redirect(account?.mustChangePassword ? "/account/password" : "/app");
+  redirect(
+    account?.mustChangePassword
+      ? "/account/password"
+      : (safeCallbackPath(formData.get("callbackUrl")) ?? "/app"),
+  );
 }
 
 export async function logoutAction() {

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 
-export function LoginForm() {
+export function LoginForm({ callbackUrl }: { callbackUrl?: string | null } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -32,6 +32,7 @@ export function LoginForm() {
         }
       }}
     >
+      {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
       <div>
         <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" required />

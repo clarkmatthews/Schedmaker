@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
@@ -19,6 +20,10 @@ import { RolesSettings } from "@/components/settings/roles-settings";
 import { StaffingSettings } from "@/components/settings/staffing-settings";
 import { toHoursTemplateView } from "@/lib/scheduling/hours";
 import { parseShiftLengthRules } from "@/lib/scheduling/generator-rules";
+import { AgentsSettings } from "@/components/settings/agents-settings";
+import { loadAgentActivity, loadAgentConnections } from "@/lib/agents/activity";
+import { appBaseUrl } from "@/lib/app-url";
+import { headersOrigin, mcpResourceUrl } from "@/lib/oauth/tokens";
 
 function parseSection(
   value: string | undefined,
@@ -84,6 +89,30 @@ export default async function CompanySettingsPage({
           select: { id: true, summary: true, sourceText: true },
         })
       : [];
+  const agents =
+    section === "agents"
+      ? await (async () => {
+          const [connections, activity, loggedUsers] = await Promise.all([
+            loadAgentConnections(companyId),
+            loadAgentActivity(companyId, {}),
+            prisma.agentActionLog.findMany({
+              where: { companyId },
+              distinct: ["userId"],
+              select: { user: { select: { id: true, name: true, email: true } } },
+            }),
+          ]);
+          const people = new Map<string, string>();
+          for (const row of loggedUsers) people.set(row.user.id, row.user.name || row.user.email);
+          for (const row of connections) people.set(row.userId, row.person);
+          return {
+            connections,
+            activity,
+            people: [...people].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
+            mcpUrl: mcpResourceUrl(headersOrigin(await headers()) ?? appBaseUrl()),
+            renderedAt: new Date().getTime(),
+          };
+        })()
+      : null;
   const assignedHours = company.hoursTemplates.find(
     (template) => template.id === company.hoursTemplateId,
   );
@@ -95,6 +124,8 @@ export default async function CompanySettingsPage({
       !can(access, item.id as PermissionSectionId, "edit"),
     ]),
   ) as Partial<Record<SettingsSectionId, boolean>>;
+  // The AI agents panel checks Edit itself, so viewers can still filter the log.
+  readOnly.agents = false;
 
   return (
     <div className="space-y-6">
@@ -208,6 +239,19 @@ export default async function CompanySettingsPage({
               responsibilities={company.responsibilities}
             />
           ),
+          agents: agents ? (
+            <AgentsSettings
+              companyId={companyId}
+              enabled={company.agentsEnabled}
+              canEdit={can(access, "agents", "edit")}
+              mcpUrl={agents.mcpUrl}
+              timezone={company.defaultTimezone || "UTC"}
+              connections={agents.connections}
+              people={agents.people}
+              initialActivity={{ rows: agents.activity.rows, hasMore: agents.activity.hasMore }}
+              renderedAt={agents.renderedAt}
+            />
+          ) : null,
           roles: (
             <RolesSettings
               companyId={companyId}

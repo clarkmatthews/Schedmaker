@@ -5,11 +5,12 @@ export const proxy = auth((req) => {
   const needsAuth =
     pathname.startsWith("/app") ||
     pathname.startsWith("/account") ||
-    pathname.startsWith("/new-company");
+    pathname.startsWith("/new-company") ||
+    pathname.startsWith("/oauth/authorize");
 
   if (needsAuth && !req.auth?.user?.id) {
     const login = new URL("/", req.nextUrl);
-    login.searchParams.set("callbackUrl", pathname);
+    login.searchParams.set("callbackUrl", `${pathname}${req.nextUrl.search}`);
     return Response.redirect(login);
   }
 
@@ -22,5 +23,5 @@ export const proxy = auth((req) => {
 });
 
 export const config = {
-  matcher: ["/app/:path*", "/account/:path*", "/new-company"],
+  matcher: ["/app/:path*", "/account/:path*", "/new-company", "/oauth/authorize"],
 };

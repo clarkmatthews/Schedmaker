@@ -14,6 +14,7 @@ export const PERMISSION_SECTIONS = [
   { id: "teams", label: "Teams", group: "settings" },
   { id: "responsibilities", label: "Responsibilities", group: "settings" },
   { id: "roles", label: "Roles", group: "settings" },
+  { id: "agents", label: "AI agents", group: "settings" },
 ] as const;
 
 export type PermissionSectionId = (typeof PERMISSION_SECTIONS)[number]["id"];

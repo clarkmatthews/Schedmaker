@@ -115,6 +115,10 @@ export const HELP_TOPICS = {
     title: "Roles",
     body: "Each role sets None, View, or Edit for Employees, Scheduling, Create companies, and every settings section. Create extra roles if the three defaults are not enough.",
   },
+  settingsAgents: {
+    title: "AI agents",
+    body: "Lets people connect AI assistants such as Claude to Schedmaker through its MCP server. Each person signs in and approves what the app may do, and it can never do more than their role allows. Every action is logged here, and you can revoke any connection.",
+  },
   hoursWindows: {
     title: "Schedule window vs open hours",
     body: "Earliest in and latest out are the times you are allowed to save a shift. Business open and close only shade the “we are open” band on day view. You can allow a 6:00 AM prep shift even if the dining room opens at 10:00.",
@@ -148,4 +152,5 @@ export const SETTINGS_HELP = {
   teams: "settingsTeams",
   responsibilities: "settingsResponsibilities",
   roles: "settingsRoles",
+  agents: "settingsAgents",
 } as const satisfies Record<string, HelpTopicId>;

@@ -146,6 +146,13 @@ Choosing a US state loads that state’s meal and overtime defaults (California 
 - Company admins manage people and settings; workers see their own schedule context.
 - Email (Mailgun) is optional. Weekly schedule MMS is configured per company in Settings → MMS (Twilio). If MMS is off, publish messages print to the server console.
 
+### AI agents (MCP server)
+
+- People can connect Claude or another MCP client to `<your app URL>/api/mcp`. It uses OAuth 2.1 with PKCE and Dynamic Client Registration, built into the app, so no extra keys or services are needed.
+- Off by default. An Administrator turns it on in Settings → AI agents, where they also see every connection and a log of every call, and can revoke any connection.
+- Each person picks what the assistant may do: read their own schedule, read all schedules and employees, change their availability, or offer and pick up shifts. Their current role always limits this.
+- See [docs/guide/ai-agents.md](docs/guide/ai-agents.md).
+
 ## Quick start
 
 ```bash

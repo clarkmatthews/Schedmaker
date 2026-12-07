@@ -35,6 +35,8 @@ model User {
   unavailability   Unavailability[]
   swapOffersMade   ShiftSwapOffer[] @relation("SwapOffersMade")
   swapClaimsMade   ShiftSwapClaim[] @relation("SwapClaimsMade")
+  agentConnections AgentConnection[] @relation("AgentConnectionUser")
+  agentActions     AgentActionLog[]
 }
 
 model Unavailability {
@@ -96,6 +98,8 @@ model Company {
   fairWorkweekRules      Json?
   /// Lets managers use the Claude-powered request box and shift explanations.
   aiEnabled              Boolean @default(false)
+  /// Lets members connect AI agents through the MCP server (OAuth).
+  agentsEnabled          Boolean @default(false)
 
   teams            Team[]
   directory        Directory[]
@@ -109,6 +113,8 @@ model Company {
   shiftShapes      ShiftShape[]
   scheduleRuns     ScheduleRun[]
   scheduleRequests ScheduleRequest[]
+  agentConnections AgentConnection[]
+  agentActions     AgentActionLog[]
 }
 
 model MmsScheduleShare {
@@ -452,3 +458,92 @@ model HoursTemplateDay {
   @@unique([templateId, weekday])
 }
 
+
+/// An app registered through OAuth Dynamic Client Registration (RFC 7591).
+model OAuthClient {
+  id           String   @id @default(uuid()) @db.Uuid
+  clientId     String   @unique
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+
+  connections AgentConnection[]
+}
+
+/// One person's approval for one app in one company, with the scopes granted.
+model AgentConnection {
+  id          String    @id @default(uuid()) @db.Uuid
+  clientId    String    @db.Uuid
+  client      OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId      String    @db.Uuid
+  user        User      @relation("AgentConnectionUser", fields: [userId], references: [id], onDelete: Cascade)
+  companyId   String    @db.Uuid
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  scopes      String[]
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  revokedById String?   @db.Uuid
+
+  codes   OAuthCode[]
+  tokens  OAuthToken[]
+  actions AgentActionLog[]
+
+  @@index([companyId])
+  @@index([userId])
+}
+
+model OAuthCode {
+  id            String    @id @default(uuid()) @db.Uuid
+  codeHash      String    @unique
+  connectionId  String    @db.Uuid
+  connection    AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  redirectUri   String
+  codeChallenge String
+  resource      String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([connectionId])
+}
+
+model OAuthToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  connectionId String    @db.Uuid
+  connection   AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  /// "access" or "refresh"
+  kind         String
+  tokenHash    String    @unique
+  resource     String
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  /// For a refresh token: the refresh token that replaced it.
+  replacedById String?   @db.Uuid
+  createdAt    DateTime  @default(now())
+
+  @@index([connectionId])
+}
+
+/// Every MCP tool call an agent makes. status: running, ok, denied, error.
+model AgentActionLog {
+  id           String    @id @default(uuid()) @db.Uuid
+  companyId    String    @db.Uuid
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  connectionId String    @db.Uuid
+  connection   AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientName   String
+  tool         String
+  summary      String    @default("")
+  status       String
+  message      String    @default("")
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  durationMs   Int?
+
+  @@index([companyId, startedAt])
+  @@index([connectionId])
+}

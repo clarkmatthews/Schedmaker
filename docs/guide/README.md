@@ -15,6 +15,7 @@ This guide is written for people who use the app, not for developers. It explain
 | Change company hours, teams, or rules | [Company settings](company-settings.md) |
 | Control who can see or change each area | [Roles and access](roles-and-access.md) |
 | Look up a specific “why did it do that?” rule | [How it decides](how-it-decides.md) |
+| Connect Claude or another AI assistant | [AI agents](ai-agents.md) |
 
 In the app, look for a **?** next to headings and controls. Click it for a short explanation of that feature.
 

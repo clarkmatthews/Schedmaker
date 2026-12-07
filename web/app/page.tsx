@@ -4,11 +4,18 @@ import { auth } from "@/auth";
 import { AuthHeader } from "@/components/marketing/site-header";
 import { LoginForm } from "@/components/forms/auth-forms";
 import { signupEnabled } from "@/lib/signup";
+import { safeCallbackPath } from "@/lib/safe-redirect";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+}) {
+  const { callbackUrl: rawCallback } = await searchParams;
+  const callbackUrl = safeCallbackPath(Array.isArray(rawCallback) ? rawCallback[0] : rawCallback);
   const session = await auth();
   if (session?.user?.id) {
-    redirect("/app");
+    redirect(callbackUrl ?? "/app");
   }
 
   return (
@@ -18,7 +25,7 @@ export default async function HomePage() {
         <h1 className="mb-2 text-3xl font-bold text-ink">Schedmaker</h1>
         <p className="mb-6 text-sm text-muted">Log in to manage your schedule.</p>
         <div className="rounded-lg border border-border bg-white p-6">
-          <LoginForm />
+          <LoginForm callbackUrl={callbackUrl} />
         </div>
         {signupEnabled() ? (
           <p className="mt-4 text-center text-sm text-muted">
