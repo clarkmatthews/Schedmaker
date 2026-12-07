@@ -79,6 +79,11 @@ export function ConsentForm({
           approve, you go back to <strong className="text-ink">{redirectHost}</strong>. Only approve apps you
           trust. Everything the app does is logged and your administrators can see it.
         </p>
+        <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-muted">
+          Schedmaker has not checked this app. The app chose the name &ldquo;{clientName}&rdquo; itself, so
+          check that <strong className="text-ink">{redirectHost}</strong> is the address you expect before
+          you approve.
+        </p>
       </div>
 
       <div>

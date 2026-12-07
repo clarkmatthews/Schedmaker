@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { recordAudit } from "@/lib/audit";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ActionError, requirePermission } from "@/lib/permissions";
@@ -29,7 +30,7 @@ function parseRolePermissions(formData: FormData, systemKey: string | null) {
 
 export async function createRoleAction(companyId: string, formData: FormData) {
   try {
-    await requirePermission(companyId, "roles", "edit");
+    const { user: auditActor } = await requirePermission(companyId, "roles", "edit");
     const name = String(formData.get("name") ?? "").trim();
     if (!name) return { error: "Role name is required." };
 
@@ -49,6 +50,7 @@ export async function createRoleAction(companyId: string, formData: FormData) {
       },
     });
     revalidateRoles(companyId);
+    await recordAudit({ companyId, actorId: auditActor.id, action: "role.created" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };
@@ -58,7 +60,7 @@ export async function createRoleAction(companyId: string, formData: FormData) {
 
 export async function updateRoleAction(companyId: string, roleId: string, formData: FormData) {
   try {
-    await requirePermission(companyId, "roles", "edit");
+    const { user: auditActor } = await requirePermission(companyId, "roles", "edit");
     const role = await prisma.role.findFirst({ where: { id: roleId, companyId } });
     if (!role) return { error: "Role not found." };
 
@@ -83,6 +85,7 @@ export async function updateRoleAction(companyId: string, roleId: string, formDa
       },
     });
     revalidateRoles(companyId);
+    await recordAudit({ companyId, actorId: auditActor.id, action: "role.permissions_changed" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };
@@ -92,7 +95,7 @@ export async function updateRoleAction(companyId: string, roleId: string, formDa
 
 export async function deleteRoleAction(companyId: string, roleId: string) {
   try {
-    await requirePermission(companyId, "roles", "edit");
+    const { user: auditActor } = await requirePermission(companyId, "roles", "edit");
     const role = await prisma.role.findFirst({
       where: { id: roleId, companyId },
       include: { _count: { select: { members: true } } },
@@ -106,6 +109,7 @@ export async function deleteRoleAction(companyId: string, roleId: string) {
     }
     await prisma.role.delete({ where: { id: roleId } });
     revalidateRoles(companyId);
+    await recordAudit({ companyId, actorId: auditActor.id, action: "role.deleted" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };

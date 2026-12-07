@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { hitRateLimit, isRateLimited } from "@/lib/rate-limit";
+import { takeRateLimit } from "@/lib/rate-limit";
 import {
   clientIp,
   corsPreflight,
@@ -17,10 +17,9 @@ const WINDOW = 15 * 60 * 1000;
 
 export async function POST(req: Request) {
   const key = `oauth-token:${clientIp(req)}`;
-  if (await isRateLimited(key, 60, WINDOW)) {
+  if (!(await takeRateLimit(key, 60, WINDOW))) {
     return oauthError("invalid_request", "Too many requests. Try again in a few minutes.", 429);
   }
-  await hitRateLimit(key, WINDOW);
 
   const params = await readParams(req);
   if (params.client_secret) {

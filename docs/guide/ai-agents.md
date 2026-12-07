@@ -15,7 +15,7 @@ Who can see and change this page is set by the **AI agents** row in **Settings â
 3. Your browser opens Schedmaker. Sign in if you aren't already.
 4. Pick the company, tick what the assistant may do, and click **Approve**.
 
-The approval screen shows the app's name and the address it sends you back to. Only approve apps you trust.
+The approval screen shows the app's name and the address it sends you back to. Any app can call itself anything, so check the address: it should belong to the assistant you are connecting (for example claude.ai). Only approve apps you trust.
 
 ## What an assistant may do
 

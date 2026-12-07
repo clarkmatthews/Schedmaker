@@ -15,6 +15,7 @@ export const PERMISSION_SECTIONS = [
   { id: "responsibilities", label: "Responsibilities", group: "settings" },
   { id: "roles", label: "Roles", group: "settings" },
   { id: "agents", label: "AI agents", group: "settings" },
+  { id: "audit", label: "Audit log", group: "settings" },
 ] as const;
 
 export type PermissionSectionId = (typeof PERMISSION_SECTIONS)[number]["id"];
@@ -132,4 +133,12 @@ export async function defaultEmployeeRoleId(db: RoleDb, companyId: string) {
   if (employee) return employee.id;
   const nonAdmin = roles.find((role) => role.systemKey !== ADMINISTRATOR_SYSTEM_KEY);
   return nonAdmin?.id ?? roles[0]?.id ?? null;
+}
+
+/** True when every section in `candidate` is at or below the level in `ceiling`. */
+export function permissionsWithin(candidate: RolePermissions, ceiling: RolePermissions) {
+  return PERMISSION_SECTIONS.every((section) => {
+    const wanted = candidate[section.id] ?? "none";
+    return wanted === "none" || levelMeets(ceiling[section.id] ?? "none", wanted);
+  });
 }

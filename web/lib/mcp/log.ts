@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { ActionError, type CompanyAccess } from "@/lib/permissions";
-import { hitRateLimit, isRateLimited } from "@/lib/rate-limit";
+import { takeRateLimit } from "@/lib/rate-limit";
 import type { AgentCompany } from "@/lib/oauth/access";
 import type { AgentAuth } from "@/lib/oauth/tokens";
 
@@ -47,7 +47,7 @@ export async function runLogged(
 ): Promise<ToolResult> {
   const started = Date.now();
   const rateKey = `agent-calls:${ctx.auth.connectionId}`;
-  const limited = await isRateLimited(rateKey, CALLS_PER_HOUR, HOUR);
+  const limited = !(await takeRateLimit(rateKey, CALLS_PER_HOUR, HOUR));
   const log = await prisma.agentActionLog.create({
     data: {
       companyId: ctx.auth.companyId,
@@ -73,7 +73,6 @@ export async function runLogged(
       isError: true,
     };
   }
-  await hitRateLimit(rateKey, HOUR);
 
   let status = "ok";
   let message = "";

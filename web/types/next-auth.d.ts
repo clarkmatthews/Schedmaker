@@ -6,6 +6,7 @@ declare module "next-auth" {
       id: string;
       support: boolean;
       mustChangePassword: boolean;
+      totpEnabled: boolean;
     } & DefaultSession["user"];
   }
 
@@ -13,6 +14,7 @@ declare module "next-auth" {
     support: boolean;
     sessionVersion: number;
     mustChangePassword: boolean;
+    totpEnabled?: boolean;
   }
 }
 
@@ -22,5 +24,6 @@ declare module "next-auth/jwt" {
     support?: boolean;
     sessionVersion?: number;
     mustChangePassword?: boolean;
+    totpEnabled?: boolean;
   }
 }

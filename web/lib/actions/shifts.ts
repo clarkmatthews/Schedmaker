@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { userFacingMessage } from "@/lib/user-error";
 import { ActionError, assertTeamInCompany, requirePermission } from "@/lib/permissions";
 import {
   notifyShiftCreated,
@@ -391,9 +392,8 @@ export async function createShiftsAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const, count: created.length };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not create shift." };
   }
 }
@@ -457,9 +457,8 @@ export async function updateShiftAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not update shift." };
   }
 }
@@ -539,9 +538,8 @@ export async function placeShiftAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not place shift." };
   }
 }
@@ -616,9 +614,8 @@ export async function copyShiftAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const, count: created.length };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not copy shift." };
   }
 }
@@ -837,9 +834,8 @@ export async function copyLastPeriodAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const, count: copies.length };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not copy last period." };
   }
 }
@@ -862,9 +858,8 @@ export async function deleteShiftAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not delete shift." };
   }
 }
@@ -944,9 +939,8 @@ export async function bulkPublishShiftsAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not publish shifts." };
   }
 }
@@ -1008,9 +1002,8 @@ export async function clearShiftsAction(
     revalidateScheduling(companyId, teamId);
     return { ok: true as const, deleted: targets.length, skipped };
   } catch (error) {
-    if (error instanceof ActionError || error instanceof Error) {
-      return { error: error.message };
-    }
+    const shown = userFacingMessage(error);
+    if (shown) return { error: shown };
     return { error: "Could not clear shifts." };
   }
 }

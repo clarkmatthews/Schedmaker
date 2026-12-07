@@ -4,5 +4,6 @@
       "maxDuration": 60,
       "excludeFiles": "{node_modules/**,.next/**,app/**,components/**,lib/**,prisma/**,public/**,docs/**,tmp/**}"
     }
-  }
+  },
+  "crons": [{ "path": "/api/cron/cleanup", "schedule": "17 4 * * *" }]
 }

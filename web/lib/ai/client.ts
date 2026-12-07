@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ActionError } from "@/lib/permissions";
-import { hitRateLimit, isRateLimited } from "@/lib/rate-limit";
+import { takeRateLimit } from "@/lib/rate-limit";
 
 /**
  * Claude for the scheduling assistant. Haiku keeps it fast and cheap: the
@@ -32,10 +32,9 @@ export function anthropic() {
 
 export async function assertAiQuota(companyId: string) {
   const key = `ai:${companyId}`;
-  if (await isRateLimited(key, AI_LIMIT_PER_HOUR, 3_600_000)) {
+  if (!(await takeRateLimit(key, AI_LIMIT_PER_HOUR, 3_600_000))) {
     throw new ActionError("The AI assistant has been used a lot in the last hour. Try again later.");
   }
-  await hitRateLimit(key, 3_600_000);
 }
 
 /** A message a manager can act on, for any failure of the Claude API call. */

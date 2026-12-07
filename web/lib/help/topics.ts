@@ -119,6 +119,10 @@ export const HELP_TOPICS = {
     title: "AI agents",
     body: "Lets people connect AI assistants such as Claude to Schedmaker through its MCP server. Each person signs in and approves what the app may do, and it can never do more than their role allows. Every action is logged here, and you can revoke any connection.",
   },
+  settingsAudit: {
+    title: "Audit log",
+    body: "Sensitive changes made in this company: role changes, password resets, deactivations, settings changes and AI agent access. Each row shows who did it, to whom and when. Entries can't be edited or deleted here.",
+  },
   hoursWindows: {
     title: "Schedule window vs open hours",
     body: "Earliest in and latest out are the times you are allowed to save a shift. Business open and close only shade the “we are open” band on day view. You can allow a 6:00 AM prep shift even if the dining room opens at 10:00.",
@@ -133,7 +137,7 @@ export const HELP_TOPICS = {
   },
   icalFeed: {
     title: "Calendar feed",
-    body: "A private link to your published shifts for Google Calendar, Apple Calendar, or Outlook. Anyone with the URL can see those shifts, so treat it like a password.",
+    body: "A private link to your published shifts for Google Calendar, Apple Calendar, or Outlook. Anyone with the URL can see those shifts, so treat it like a password. Schedmaker shows it only once; creating a new link turns off the old one.",
   },
   historicalLock: {
     title: "Lock past dates",
@@ -153,4 +157,5 @@ export const SETTINGS_HELP = {
   responsibilities: "settingsResponsibilities",
   roles: "settingsRoles",
   agents: "settingsAgents",
+  audit: "settingsAudit",
 } as const satisfies Record<string, HelpTopicId>;

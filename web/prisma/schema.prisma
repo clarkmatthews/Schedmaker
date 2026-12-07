@@ -23,6 +23,14 @@ model User {
   icalToken          String   @unique @default(uuid())
   sessionVersion     Int      @default(0)
   mustChangePassword Boolean  @default(false)
+  /// Calendar feed token, stored as "sha256:<hex>". The link is shown once when created.
+  icalTokenCreatedAt DateTime?
+  /// Two-step sign-in (TOTP). Secrets are encrypted at rest; recovery codes are hashed.
+  totpSecret         String?
+  totpPendingSecret  String?
+  totpEnabledAt      DateTime?
+  totpLastStep       Int?
+  totpRecoveryCodes  String[] @default([])
 
   emailTokens      EmailToken[]
   directoryEntries Directory[]
@@ -37,6 +45,7 @@ model User {
   swapClaimsMade   ShiftSwapClaim[] @relation("SwapClaimsMade")
   agentConnections AgentConnection[] @relation("AgentConnectionUser")
   agentActions     AgentActionLog[]
+  auditEntries     AuditLog[] @relation("AuditActor")
 }
 
 model Unavailability {
@@ -115,6 +124,7 @@ model Company {
   scheduleRequests ScheduleRequest[]
   agentConnections AgentConnection[]
   agentActions     AgentActionLog[]
+  auditEntries     AuditLog[]
 }
 
 model MmsScheduleShare {
@@ -546,4 +556,19 @@ model AgentActionLog {
 
   @@index([companyId, startedAt])
   @@index([connectionId])
+}
+
+/// Sensitive changes people make: roles, passwords, access, settings.
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String?  @db.Uuid
+  company      Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actorId      String?  @db.Uuid
+  actor        User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  action       String
+  targetUserId String?  @db.Uuid
+  summary      String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }

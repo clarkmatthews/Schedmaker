@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { hitRateLimit, isRateLimited } from "@/lib/rate-limit";
+import { takeRateLimit } from "@/lib/rate-limit";
 import { clientIp, corsPreflight, jsonResponse, oauthError } from "@/lib/oauth/tokens";
 import { validRedirectUri } from "@/lib/oauth/clients";
 
@@ -9,10 +9,9 @@ const HOUR = 60 * 60 * 1000;
 // RFC 7591 Dynamic Client Registration. Public clients only (PKCE, no secret).
 export async function POST(req: Request) {
   const key = `oauth-register:${clientIp(req)}`;
-  if (await isRateLimited(key, 20, HOUR)) {
+  if (!(await takeRateLimit(key, 20, HOUR))) {
     return oauthError("invalid_request", "Too many registrations. Try again later.", 429);
   }
-  await hitRateLimit(key, HOUR);
 
   let body: Record<string, unknown>;
   try {

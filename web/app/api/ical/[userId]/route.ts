@@ -1,6 +1,9 @@
 import { addMonths, subMonths } from "date-fns";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { icalTokenMatches } from "@/lib/ical-token";
+import { takeRateLimit } from "@/lib/rate-limit";
+import { clientIpFrom } from "@/lib/client-ip";
 
 function escapeText(value: string) {
   return value.replace(/[\\,;]/g, "\\$&").replace(/\n/g, "\\n");
@@ -20,10 +23,18 @@ export async function GET(
     return NextResponse.json({ error: "Missing token" }, { status: 401 });
   }
 
-  const user = await prisma.user.findFirst({
-    where: { id: userId, icalToken: token },
+  if (!(await takeRateLimit(`ical:${clientIpFrom(request.headers)}`, 120, 60 * 60 * 1000))) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+    return NextResponse.json({ error: "Invalid feed" }, { status: 401 });
+  }
+  // Only a hash of the token is stored (see lib/ical-token.ts).
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, icalToken: true, confirmedAndActive: true },
   });
-  if (!user) {
+  if (!user || !user.confirmedAndActive || !icalTokenMatches(token, user.icalToken)) {
     return NextResponse.json({ error: "Invalid feed" }, { status: 401 });
   }
 

@@ -7,8 +7,8 @@ export function createRawToken() {
   return randomBytes(32).toString("hex");
 }
 
+/** Always hashes. A value that already looks like a stored hash is hashed again, so a leaked hash never works as a link. */
 export function hashEmailToken(token: string) {
-  if (token.startsWith(HASH_PREFIX)) return token;
   return `${HASH_PREFIX}${createHash("sha256").update(token).digest("hex")}`;
 }
 
@@ -21,7 +21,7 @@ function upgradePlaintextTokens() {
       select: { id: true, token: true },
     });
     for (const row of rows) {
-      if (row.token.startsWith(HASH_PREFIX)) continue;
+      if (row.token.startsWith(HASH_PREFIX)) continue; // already stored hashed
       await prisma.emailToken
         .update({
           where: { id: row.id },
@@ -59,6 +59,8 @@ export async function issueEmailToken(params: {
 
 export async function consumeEmailToken(token: string, type: string) {
   await upgradePlaintextTokens();
+  // Real links are 64 hex characters; anything else (such as a stored hash) is refused.
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
   const row = await prisma.emailToken.findUnique({
     where: { token: hashEmailToken(token) },
     include: { user: true },

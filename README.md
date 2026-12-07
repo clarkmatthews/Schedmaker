@@ -171,6 +171,8 @@ Open [http://localhost:3000](http://localhost:3000).
 | Manager | `manager@schedmaker.local` | `scheduler123` |
 | Support | `support@schedmaker.local` | `scheduler123` |
 
+These accounts are for a local database only. The Support account must set up two-step sign-in before it can do anything.
+
 Set `DATABASE_URL` to your Postgres instance and generate `AUTH_SECRET`. The seed targets the `scheduler` database as `schedUser`. `npx prisma migrate deploy` does not need `CREATEDB` for a shadow database.
 
 Optional disposable Postgres on port 5433:
@@ -194,6 +196,9 @@ docker compose up -d
 | `ANTHROPIC_API_KEY` | Optional. Turns on the AI assistant (Claude Haiku) for companies that switch it on | Optional |
 | `SOLVER_SECRET` | Optional. When unset, the app and the solver function derive a shared secret from `AUTH_SECRET` | Optional |
 | `SOLVER_URL` | Leave unset; the app calls its own `/api/solve` | Leave unset |
+| `CRON_SECRET` | `openssl rand -hex 32`. Vercel Cron sends it to `/api/cron/cleanup`, which deletes expired tokens, codes and old logs once a day | Optional |
+
+Database migrations run during the build only for production deployments (`scripts/migrate-if-production.mjs`). Give Preview its own `DATABASE_URL` and run `npx prisma migrate deploy` against it yourself; a preview build never changes the production database.
 
 The schedule generator runs as a Python function (`web/api/solve.py`, OR-Tools) in the same project, and Vercel installs `web/requirements.txt` for it. On protected preview deployments, turn on **Protection Bypass for Automation** (Settings → Deployment Protection) so the app can call its own solver. In local development there is no Python function: set `SOLVER_URL` to a deployed `/api/solve` and `SOLVER_SECRET` to the same value as there.
 

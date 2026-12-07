@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ActionError, assertTeamInCompany, can, requirePermission } from "@/lib/permissions";
-import { hitRateLimit, isRateLimited } from "@/lib/rate-limit";
+import { takeRateLimit } from "@/lib/rate-limit";
 import { buildGeneratorContext } from "@/lib/generator/input";
 import { runSolver } from "@/lib/generator/client";
 import { checkSolverResult, type RunSummary } from "@/lib/generator/output";
@@ -46,10 +46,9 @@ export async function generateWeekAction(companyId: string, teamId: string, week
     const { user } = await requirePermission(companyId, "schedule", "edit");
     await assertTeamInCompany(companyId, teamId);
     const limitKey = `generate:${companyId}`;
-    if (await isRateLimited(limitKey, GENERATE_LIMIT_PER_HOUR, 3_600_000)) {
+    if (!(await takeRateLimit(limitKey, GENERATE_LIMIT_PER_HOUR, 3_600_000))) {
       return { error: "The schedule has been generated many times in the last hour. Try again later." };
     }
-    await hitRateLimit(limitKey, 3_600_000);
 
     const ctx = await buildGeneratorContext(companyId, teamId, weekStartKey);
     if (!ctx.openDayKeys.length) {

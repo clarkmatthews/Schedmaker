@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { recordAudit } from "@/lib/audit";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
@@ -94,7 +95,7 @@ export async function createCompanyAction(formData: FormData) {
 
 export async function updateCompanyAction(companyId: string, formData: FormData) {
   try {
-    await requirePermission(companyId, "company", "edit");
+    const { user: auditActor } = await requirePermission(companyId, "company", "edit");
     const name = String(formData.get("name") ?? "").trim();
     const defaultTimezone = String(formData.get("defaultTimezone") ?? "UTC");
     const defaultDayWeekStarts = String(
@@ -124,6 +125,7 @@ export async function updateCompanyAction(companyId: string, formData: FormData)
       revalidatePath(`/app/companies/${companyId}/teams/${team.id}/scheduling`);
       revalidatePath(`/app/companies/${companyId}/teams/${team.id}/scheduling/print`);
     }
+    await recordAudit({ companyId, actorId: auditActor.id, action: "settings.company_changed" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };
@@ -133,7 +135,7 @@ export async function updateCompanyAction(companyId: string, formData: FormData)
 
 export async function updateSchedulingRulesAction(companyId: string, formData: FormData) {
   try {
-    await requirePermission(companyId, "scheduling", "edit");
+    const { user: auditActor } = await requirePermission(companyId, "scheduling", "edit");
     const lockHistoricalSchedule = String(formData.get("lockHistoricalSchedule") ?? "") === "true";
     const shiftSwapEnabled = String(formData.get("shiftSwapEnabled") ?? "") === "true";
     const availabilityEnabled = String(formData.get("availabilityEnabled") ?? "") === "true";
@@ -195,6 +197,7 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
     revalidatePath(`/app/companies/${companyId}/shift-swaps`);
     revalidatePath(`/app/companies/${companyId}/availability`);
     revalidatePath("/app/availability");
+    await recordAudit({ companyId, actorId: auditActor.id, action: "settings.scheduling_changed" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };
@@ -204,7 +207,7 @@ export async function updateSchedulingRulesAction(companyId: string, formData: F
 
 export async function updateMmsSettingsAction(companyId: string, formData: FormData) {
   try {
-    await requirePermission(companyId, "mms", "edit");
+    const { user: auditActor } = await requirePermission(companyId, "mms", "edit");
     const enabled = String(formData.get("mmsEnabled") ?? "") === "true";
     const accountSid = String(formData.get("mmsAccountSid") ?? "").trim();
     const authToken = String(formData.get("mmsAuthToken") ?? "").trim();
@@ -246,6 +249,7 @@ export async function updateMmsSettingsAction(companyId: string, formData: FormD
       },
     });
     revalidatePath(`/app/companies/${companyId}/settings`);
+    await recordAudit({ companyId, actorId: auditActor.id, action: "settings.mms_changed" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };

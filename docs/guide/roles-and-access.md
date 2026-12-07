@@ -45,7 +45,11 @@ Other protections:
 
 ## Support staff
 
-Internal Schedmaker support accounts can open every company with full access. They are not a role you assign on the Employees page.
+Internal Schedmaker support accounts can open every company with full access. They are not a role you assign on the Employees page. Because of that reach, a support account must turn on two-step sign-in before it can do anything else.
+
+## Audit log
+
+**Settings → Audit log** lists security-relevant changes in the company, newest first: role changes and role edits, password resets, deactivations, changes to managed stores, company and rule settings, and AI agent connections. Each entry shows who did it and when. Give a role **Audit log: View** to let someone read it.
 
 ## What people land on
 

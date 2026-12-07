@@ -21,6 +21,7 @@ import { StaffingSettings } from "@/components/settings/staffing-settings";
 import { toHoursTemplateView } from "@/lib/scheduling/hours";
 import { parseShiftLengthRules } from "@/lib/scheduling/generator-rules";
 import { AgentsSettings } from "@/components/settings/agents-settings";
+import { AuditLog } from "@/components/settings/audit-log";
 import { loadAgentActivity, loadAgentConnections } from "@/lib/agents/activity";
 import { appBaseUrl } from "@/lib/app-url";
 import { headersOrigin, mcpResourceUrl } from "@/lib/oauth/tokens";
@@ -113,6 +114,31 @@ export default async function CompanySettingsPage({
           };
         })()
       : null;
+  const auditRows =
+    section === "audit"
+      ? await (async () => {
+          const rows = await prisma.auditLog.findMany({
+            where: { companyId },
+            include: { actor: { select: { name: true, email: true } } },
+            orderBy: { createdAt: "desc" },
+            take: 200,
+          });
+          const targetIds = [...new Set(rows.map((row) => row.targetUserId).filter((id): id is string => Boolean(id)))];
+          const targets = await prisma.user.findMany({
+            where: { id: { in: targetIds } },
+            select: { id: true, name: true, email: true },
+          });
+          const names = new Map(targets.map((user) => [user.id, user.name || user.email]));
+          return rows.map((row) => ({
+            id: row.id,
+            createdAt: row.createdAt.toISOString(),
+            actor: row.actor ? row.actor.name || row.actor.email : "Someone",
+            target: row.targetUserId ? (names.get(row.targetUserId) ?? null) : null,
+            action: row.action,
+            summary: row.summary,
+          }));
+        })()
+      : [];
   const assignedHours = company.hoursTemplates.find(
     (template) => template.id === company.hoursTemplateId,
   );
@@ -252,6 +278,7 @@ export default async function CompanySettingsPage({
               renderedAt={agents.renderedAt}
             />
           ) : null,
+          audit: <AuditLog rows={auditRows} timezone={company.defaultTimezone || "UTC"} />,
           roles: (
             <RolesSettings
               companyId={companyId}

@@ -18,6 +18,10 @@ import { PhoneInput } from "@/components/ui/phone-input";
 export function LoginForm({ callbackUrl }: { callbackUrl?: string | null } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Kept in state so the fields survive the second step (React resets forms after an action).
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [needsCode, setNeedsCode] = useState(false);
 
   return (
     <form
@@ -26,8 +30,9 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string | null } = {})
         setPending(true);
         setError(null);
         const result = await loginAction(formData);
-        if (result?.error) {
-          setError(result.error);
+        if (result && "needsCode" in result && result.needsCode) setNeedsCode(true);
+        if (result?.error || (result && "needsCode" in result && result.needsCode)) {
+          setError(result.error ?? null);
           setPending(false);
         }
       }}
@@ -35,12 +40,45 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string | null } = {})
       {callbackUrl ? <input type="hidden" name="callbackUrl" value={callbackUrl} /> : null}
       <div>
         <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" required />
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          readOnly={needsCode}
+        />
       </div>
       <div>
         <Label htmlFor="password">Password</Label>
-        <Input id="password" name="password" type="password" required />
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          readOnly={needsCode}
+        />
       </div>
+      {needsCode ? (
+        <div>
+          <Label htmlFor="code">Authenticator code</Label>
+          <Input
+            id="code"
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            required
+            placeholder="123456 or a recovery code"
+          />
+          <p className="mt-1 text-xs text-muted">
+            Open your authenticator app and enter the 6-digit code for Schedmaker.
+          </p>
+        </div>
+      ) : null}
       <FieldError message={error} />
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? "Signing in…" : "Log in"}

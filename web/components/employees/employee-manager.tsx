@@ -382,6 +382,7 @@ function ResetPasswordPanel({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [emailed, setEmailed] = useState(false);
   const [pending, setPending] = useState(false);
 
   return (
@@ -399,6 +400,7 @@ function ResetPasswordPanel({
         }
         setError(null);
         setPassword("");
+        setEmailed("emailed" in result && Boolean(result.emailed));
         setDone(true);
       }}
     >
@@ -421,7 +423,9 @@ function ResetPasswordPanel({
       <FieldError message={error} />
       {done ? (
         <p className="text-sm text-ink">
-          Password reset. They must choose a new password the next time they sign in.
+          {emailed
+            ? "This person also belongs to another company, so their password can only be changed by them. We emailed them a link to reset it."
+            : "Password reset. They must choose a new password the next time they sign in."}
         </p>
       ) : null}
       <Button type="submit" variant="outline" disabled={pending}>

@@ -4,7 +4,6 @@ import { useState } from "react";
 import { updateAccountAction, updatePasswordAction } from "@/lib/actions/auth";
 import { displayPhone } from "@/lib/phone";
 import { Button } from "@/components/ui/button";
-import { HelpTip } from "@/components/ui/help-tip";
 import { FieldError, Input, Label } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 
@@ -15,7 +14,7 @@ const lastSaved = new Map<
 
 export function AccountSettings({
   user,
-  icalUrl,
+  children,
 }: {
   user: {
     name: string;
@@ -23,7 +22,8 @@ export function AccountSettings({
     phoneNumber: string | null;
     photoUrl: string;
   };
-  icalUrl: string;
+  /** Extra account sections (two-step sign-in, calendar link). */
+  children?: React.ReactNode;
 }) {
   const saved = lastSaved.get(user.email);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -117,16 +117,7 @@ export function AccountSettings({
         <Button type="submit">Update password</Button>
       </form>
 
-      <section className="space-y-2 rounded-lg border border-border bg-white p-5">
-        <h2 className="flex items-center gap-1 text-lg font-semibold">
-          Calendar feed
-          <HelpTip topic="icalFeed" />
-        </h2>
-        <p className="text-sm text-muted">
-          Subscribe to your published shifts. Keep this URL private.
-        </p>
-        <Input readOnly value={icalUrl} />
-      </section>
+      {children}
     </div>
   );
 }

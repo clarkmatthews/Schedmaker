@@ -8,7 +8,8 @@ import { parseBirthDate, parseHourlyRate, parseWeeklyHours } from "@/lib/employe
 import { readPhone } from "@/lib/phone";
 import { emptyToNull } from "@/lib/utils";
 import { issueEmailToken } from "@/lib/tokens";
-import { notifyActivation, notifyOnboardWorker } from "@/lib/notifications";
+import { notifyActivation, notifyOnboardWorker, notifyPasswordReset } from "@/lib/notifications";
+import { recordAudit } from "@/lib/audit";
 import {
   ActionError,
   assertTeamInCompany,
@@ -17,7 +18,13 @@ import {
   requirePermission,
   requireSession,
 } from "@/lib/permissions";
-import { ADMINISTRATOR_SYSTEM_KEY, defaultEmployeeRoleId, ensureDefaultRoles } from "@/lib/roles";
+import {
+  ADMINISTRATOR_SYSTEM_KEY,
+  defaultEmployeeRoleId,
+  ensureDefaultRoles,
+  parsePermissions,
+  permissionsWithin,
+} from "@/lib/roles";
 
 function appUrl() {
   return appBaseUrl();
@@ -371,7 +378,30 @@ export async function resetEmployeePasswordAction(
     ]);
     if (!directory && !loan?.active) return { error: "Employee not found." };
 
-    const passwordHash = await bcrypt.hash(password, 10);
+    // One login is shared across companies. If this person belongs anywhere
+    // else (another directory, a loan, a company they manage), an admin here
+    // must not be able to take over that login: email them a reset link instead.
+    const [otherDirectory, otherLoan, otherManaged] = await Promise.all([
+      prisma.directory.count({ where: { userId, companyId: { not: companyId } } }),
+      prisma.employeeLoan.count({ where: { userId, active: true, companyId: { not: companyId } } }),
+      prisma.companyManager.count({ where: { userId, companyId: { not: companyId } } }),
+    ]);
+    if (!access.support && (loan?.active || otherDirectory + otherLoan + otherManaged > 0)) {
+      const target = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+      if (!target?.email) return { error: "This person has no email address to send a reset link to." };
+      const token = await issueEmailToken({ userId, email: target.email, type: "reset" });
+      await notifyPasswordReset(target.email, `${appBaseUrl()}/reset/${token}`);
+      await recordAudit({
+        companyId,
+        actorId: session.id,
+        targetUserId: userId,
+        action: "password.reset_link_sent",
+        summary: "Belongs to another company, so a reset link was emailed instead.",
+      });
+      return { ok: true as const, emailed: true as const };
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
     await prisma.user.update({
       where: { id: userId },
       data: {
@@ -381,6 +411,7 @@ export async function resetEmployeePasswordAction(
         sessionVersion: { increment: 1 },
       },
     });
+    await recordAudit({ companyId, actorId: session.id, targetUserId: userId, action: "password.set_by_admin" });
     return { ok: true as const };
   } catch (error) {
     if (error instanceof ActionError) return { error: error.message };
@@ -417,6 +448,17 @@ export async function setEmployeeRoleAction(
     ) {
       return { error: "Only role managers can assign Administrator." };
     }
+    // Without Roles Edit, people can only hand out roles no stronger than
+    // their own, and can only change the role of people no stronger than them.
+    if (!access.support && !can(access, "roles", "edit")) {
+      const mine = access.permissions;
+      if (!permissionsWithin(parsePermissions(nextRole.permissions, nextRole.systemKey), mine)) {
+        return { error: "That role can do more than yours, so only someone who manages roles can assign it." };
+      }
+      if (!permissionsWithin(parsePermissions(directory.role.permissions, directory.role.systemKey), mine)) {
+        return { error: "This person's role can do more than yours, so only someone who manages roles can change it." };
+      }
+    }
 
     if (
       directory.role.systemKey === ADMINISTRATOR_SYSTEM_KEY &&
@@ -437,6 +479,13 @@ export async function setEmployeeRoleAction(
     await prisma.directory.update({
       where: { companyId_userId: { companyId, userId } },
       data: { roleId },
+    });
+    await recordAudit({
+      companyId,
+      actorId: user.id,
+      targetUserId: userId,
+      action: "role.assigned",
+      summary: `${directory.role.name} → ${nextRole.name}`,
     });
     revalidatePath(`/app/companies/${companyId}/employees`);
     revalidatePath(`/app/companies/${companyId}`, "layout");
@@ -503,6 +552,12 @@ export async function setEmployeeDeactivatedAction(
     await prisma.directory.update({
       where: { companyId_userId: { companyId, userId } },
       data: { deactivated },
+    });
+    await recordAudit({
+      companyId,
+      actorId: current.id,
+      targetUserId: userId,
+      action: deactivated ? "employee.deactivated" : "employee.reactivated",
     });
     revalidatePath(`/app/companies/${companyId}/employees`);
     revalidatePath(`/app/companies/${companyId}`, "layout");
@@ -767,6 +822,20 @@ export async function setManagedCompaniesAction(
       select: { companyId: true },
     });
     const affected = new Set<string>([companyId, ...desired, ...existing.map((row) => row.companyId)]);
+    // Managing a store grants manager access there, so the person making the
+    // change must be able to edit employees in every store being added or removed.
+    const actor = await requireSession();
+    const current = new Set(existing.map((row) => row.companyId));
+    const changed = [
+      ...[...desired].filter((id) => !current.has(id)),
+      ...[...current].filter((id) => !desired.has(id)),
+    ];
+    for (const destinationId of changed) {
+      const destinationAccess = await getCompanyAccess(actor.id, destinationId);
+      if (!can(destinationAccess, "employees", "edit")) {
+        return { error: "You can only add or remove managers in stores where you can edit employees." };
+      }
+    }
     await prisma.$transaction(async (tx) => {
       const remove = existing.filter((row) => !desired.has(row.companyId)).map((row) => row.companyId);
       if (remove.length) {
@@ -782,6 +851,15 @@ export async function setManagedCompaniesAction(
         });
       }
     });
+    if (changed.length > 0) {
+      await recordAudit({
+        companyId,
+        actorId: actor.id,
+        targetUserId: userId,
+        action: "managed_stores.changed",
+        summary: `Now manages ${desired.size} other store${desired.size === 1 ? "" : "s"}.`,
+      });
+    }
     revalidateCompanies([...affected]);
     return { ok: true as const };
   } catch (error) {

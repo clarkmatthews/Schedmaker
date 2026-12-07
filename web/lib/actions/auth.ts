@@ -3,16 +3,16 @@
 import { appBaseUrl } from "@/lib/app-url";
 import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
 import { redirect } from "next/navigation";
-import { signIn, signOut } from "@/auth";
+import { loginLimitKeys, signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/db";
 import { readPhone } from "@/lib/phone";
 import { signupEnabled } from "@/lib/signup";
 import { consumeEmailToken, issueEmailToken } from "@/lib/tokens";
 import { notifyAccountExists, notifyActivation, notifyPasswordReset } from "@/lib/notifications";
 import { ActionError, requireSession } from "@/lib/permissions";
-import { hitRateLimit, isRateLimited, resetRateLimit } from "@/lib/rate-limit";
+import { isRateLimited, takeRateLimit } from "@/lib/rate-limit";
 import { safeCallbackPath } from "@/lib/safe-redirect";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -44,10 +44,9 @@ export async function signupAction(formData: FormData) {
   if (!signupEnabled()) return { error: "Sign up is not available." };
   const ip = await clientIp();
   const signupKey = `signup:${ip}`;
-  if (await isRateLimited(signupKey, 5)) {
+  if (!(await takeRateLimit(signupKey, 5))) {
     return { error: AUTH_RATE_LIMIT_MESSAGE };
   }
-  await hitRateLimit(signupKey);
 
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "")
@@ -80,39 +79,30 @@ export async function loginAction(formData: FormData) {
     .trim()
     .toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const ip = await clientIp();
-  const loginKey = `login:${ip}:${email}`;
-  const loginEmailKey = `login-email:${email}`;
-  if ((await isRateLimited(loginKey, 5)) || (await isRateLimited(loginEmailKey, 10))) {
-    return { error: AUTH_RATE_LIMIT_MESSAGE };
+  const code = String(formData.get("code") ?? "").trim();
+  // Attempts are counted inside the credentials provider (auth.ts), so a
+  // direct POST to /api/auth/callback/credentials is limited the same way.
+  // This check only gives a clearer message.
+  for (const item of loginLimitKeys(await clientIp(), email)) {
+    if (await isRateLimited(item.key, item.limit)) return { error: AUTH_RATE_LIMIT_MESSAGE };
   }
   try {
-    const result = await signIn("credentials", {
+    await signIn("credentials", {
       email,
       password,
+      ...(code ? { code } : {}),
       redirect: false,
       redirectTo: "/app",
     });
-    const failed =
-      result &&
-      typeof result === "object" &&
-      "error" in result &&
-      Boolean((result as { error?: string }).error);
-    if (failed) {
-      await hitRateLimit(loginKey);
-      await hitRateLimit(loginEmailKey);
-      return { error: LOGIN_FAIL_MESSAGE };
-    }
   } catch (error) {
-    if (error instanceof AuthError) {
-      await hitRateLimit(loginKey);
-      await hitRateLimit(loginEmailKey);
-      return { error: LOGIN_FAIL_MESSAGE };
+    if (error instanceof CredentialsSignin) {
+      if (error.code === "second_factor_required") return { needsCode: true as const };
+      if (error.code === "too_many_attempts") return { error: AUTH_RATE_LIMIT_MESSAGE };
+      return { error: code ? "That code didn't work. Check your authenticator app and try again." : LOGIN_FAIL_MESSAGE, needsCode: code ? (true as const) : undefined };
     }
+    if (error instanceof AuthError) return { error: LOGIN_FAIL_MESSAGE };
     throw error;
   }
-  await resetRateLimit(loginKey);
-  await resetRateLimit(loginEmailKey);
   const account = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
     select: { mustChangePassword: true },
@@ -147,7 +137,7 @@ export async function activateAction(token: string, formData: FormData) {
     return { error: "This activation link is invalid or expired." };
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, 12);
   await prisma.user.update({
     where: { id: row.userId },
     data: {
@@ -179,10 +169,9 @@ export async function activateAction(token: string, formData: FormData) {
 export async function requestPasswordResetAction(formData: FormData) {
   const ip = await clientIp();
   const resetKey = `reset:${ip}`;
-  if (await isRateLimited(resetKey, 5)) {
+  if (!(await takeRateLimit(resetKey, 5))) {
     return { error: AUTH_RATE_LIMIT_MESSAGE };
   }
-  await hitRateLimit(resetKey);
 
   const email = String(formData.get("email") ?? "")
     .trim()
@@ -209,7 +198,7 @@ export async function confirmPasswordResetAction(token: string, formData: FormDa
   if (!row) {
     return { error: "This reset link is invalid or expired." };
   }
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, 12);
   await prisma.user.update({
     where: { id: row.userId },
     data: {
@@ -245,7 +234,7 @@ export async function updateAccountAction(formData: FormData) {
 }
 
 export async function updatePasswordAction(formData: FormData) {
-  const user = await requireSession();
+  const user = await requireSession({ allowWithoutSecondFactor: true });
   const currentPassword = String(formData.get("currentPassword") ?? "");
   const password = String(formData.get("password") ?? "");
   const short = passwordTooShort(password);
@@ -266,7 +255,7 @@ export async function updatePasswordAction(formData: FormData) {
     return { error: "Choose a different password than the temporary one." };
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const passwordHash = await bcrypt.hash(password, 12);
   await prisma.user.update({
     where: { id: user.id },
     data: {

@@ -37,17 +37,21 @@ export function canEnterCompany(
   return access.support || access.inDirectory || access.manages;
 }
 
-export async function requireSession() {
+export async function requireSession(options: { allowWithoutSecondFactor?: boolean } = {}) {
   const session = await auth();
   if (!session?.user?.id) {
     throw new ActionError("You must be signed in.");
   }
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { confirmedAndActive: true },
+    select: { confirmedAndActive: true, support: true, totpEnabledAt: true },
   });
   if (!user?.confirmedAndActive) {
     throw new ActionError("You must be signed in.");
+  }
+  // Support accounts reach every company: they must use two-step sign-in.
+  if (user.support && !user.totpEnabledAt && !options.allowWithoutSecondFactor) {
+    throw new ActionError("Set up two-step sign-in in My account first.");
   }
   return session.user;
 }
@@ -92,7 +96,8 @@ export async function getCompanyAccess(userId: string, companyId: string): Promi
     };
   }
 
-  if (directory) {
+  // A deactivated entry is off the roster: it gives no access to the company.
+  if (directory && !directory.deactivated) {
     return {
       support: false,
       inDirectory: true,
@@ -224,7 +229,7 @@ export async function getUserCompanies(userId: string, support: boolean) {
 
   const [directoryRows, managerRows] = await Promise.all([
     prisma.directory.findMany({
-      where: { userId },
+      where: { userId, deactivated: false },
       include: {
         company: {
           include: { teams: { where: { archived: false }, orderBy: { name: "asc" } } },

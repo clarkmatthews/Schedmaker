@@ -7,7 +7,8 @@ export type SettingsSectionId =
   | "teams"
   | "responsibilities"
   | "roles"
-  | "agents";
+  | "agents"
+  | "audit";
 
 export type SettingsSection = {
   id: SettingsSectionId;
@@ -24,4 +25,5 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "responsibilities", label: "Responsibilities" },
   { id: "roles", label: "Roles" },
   { id: "agents", label: "AI agents" },
+  { id: "audit", label: "Audit log" },
 ];

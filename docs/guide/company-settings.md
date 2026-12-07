@@ -67,3 +67,7 @@ Archived labels cannot be added to new shifts. Shifts that already have them kee
 Optional text-message picture of the week when you publish. You will need Twilio credentials, a from-number, and a manager phone. If MMS is on but not fully configured, Schedmaker logs the message instead of sending it.
 
 Employees still get email about published future shifts even when MMS is off.
+
+## Audit log
+
+A list of who changed what: roles, passwords, deactivations, managed stores, company settings, scheduling rules, MMS settings and AI agent connections. See [Roles and access](roles-and-access.md#audit-log).

@@ -9,6 +9,7 @@ import { checkAuthorizeRequest, redirectWith, type AuthorizeParams } from "@/lib
 import { CODE_SECONDS, hashToken, headersOrigin, randomToken, revokeConnection } from "@/lib/oauth/tokens";
 import { parseScopes } from "@/lib/oauth/scopes";
 import { loadAgentActivity, type AgentActivityFilters } from "@/lib/agents/activity";
+import { recordAudit } from "@/lib/audit";
 
 const PARAM_KEYS: (keyof AuthorizeParams)[] = [
   "client_id",
@@ -42,6 +43,7 @@ export async function approveAgentAction(formData: FormData): Promise<{ url?: st
 
     const companyId = String(formData.get("companyId") ?? "");
     if (!companyId) return { error: "Choose a company." };
+    const auditActorId = actor.id;
     const { company, access } = await agentAccess(actor.id, companyId);
     const blockers = scopeBlockers(access, company);
     const chosen = parseScopes(formData.getAll("scopes").map(String).join(" "));
@@ -71,6 +73,13 @@ export async function approveAgentAction(formData: FormData): Promise<{ url?: st
         },
       });
     });
+    await recordAudit({
+      companyId: company.id,
+      actorId: auditActorId,
+      targetUserId: auditActorId,
+      action: "agents.connected",
+      summary: `${check.client.name} (${new URL(check.redirectUri).host || "app"}): ${allowed.join(", ")}`,
+    });
     revalidatePath(`/app/companies/${company.id}/settings`);
     return { url: redirectWith(check.redirectUri, { code, state: check.state, iss: origin }) };
   } catch (error) {
@@ -82,8 +91,9 @@ export async function approveAgentAction(formData: FormData): Promise<{ url?: st
 
 export async function setAgentsEnabledAction(companyId: string, enabled: boolean) {
   try {
-    await requirePermission(companyId, "agents", "edit");
+    const { user } = await requirePermission(companyId, "agents", "edit");
     await prisma.company.update({ where: { id: companyId }, data: { agentsEnabled: enabled } });
+    await recordAudit({ companyId, actorId: user.id, action: enabled ? "agents.enabled" : "agents.disabled" });
     revalidatePath(`/app/companies/${companyId}/settings`);
     return { ok: true as const };
   } catch (error) {
@@ -105,6 +115,12 @@ export async function revokeAgentConnectionAction(connectionId: string) {
       await requirePermission(connection.companyId, "agents", "edit");
     }
     await revokeConnection(connection.id, actor.id);
+    await recordAudit({
+      companyId: connection.companyId,
+      actorId: actor.id,
+      targetUserId: connection.userId,
+      action: "agents.connection_revoked",
+    });
     revalidatePath(`/app/companies/${connection.companyId}/settings`);
     revalidatePath("/account");
     return { ok: true as const };

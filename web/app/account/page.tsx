@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
-import { appBaseUrl } from "@/lib/app-url";
 import { listMenuCompanies } from "@/lib/permissions";
 import { AppShell } from "@/components/app/app-shell";
 import { AccountSettings } from "@/components/account/account-settings";
 import { ConnectedApps } from "@/components/account/connected-apps";
+import { CalendarLink } from "@/components/account/calendar-link";
+import { TwoFactorSettings } from "@/components/account/two-factor-settings";
 import { loadMyConnections } from "@/lib/agents/activity";
 
 export default async function AccountPage() {
@@ -20,8 +21,6 @@ export default async function AccountPage() {
     loadMyConnections(session.user.id),
   ]);
 
-  const base = appBaseUrl();
-  const icalUrl = `${base}/api/ical/${user.id}?token=${user.icalToken}`;
 
   return (
     <AppShell companies={menuCompanies}>
@@ -32,8 +31,20 @@ export default async function AccountPage() {
           phoneNumber: user.phoneNumber,
           photoUrl: user.photoUrl,
         }}
-        icalUrl={icalUrl}
-      />
+      >
+        <TwoFactorSettings
+          enabled={Boolean(user.totpEnabledAt)}
+          recoveryLeft={user.totpRecoveryCodes.length}
+          required={user.support}
+        />
+        <CalendarLink
+          createdAt={
+            user.icalToken.startsWith("sha256:") && user.icalTokenCreatedAt
+              ? user.icalTokenCreatedAt.toISOString()
+              : null
+          }
+        />
+      </AccountSettings>
       {connections.length > 0 ? (
         <div className="mt-8">
           <ConnectedApps rows={connections} />
