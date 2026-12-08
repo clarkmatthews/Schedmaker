@@ -70,6 +70,11 @@ export function registerAgentTools(server: McpServer, ctx: AgentContext) {
   const tz = company.defaultTimezone;
   const readOnly = { readOnlyHint: true, openWorldHint: false } as const;
   const writes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+  // Pay rates and labor dollars follow the app: the schedule page shows its
+  // labor summary to people whose role can edit the schedule.
+  const laborOption = can(access, "schedule", "edit")
+    ? { weekStarts: company.defaultDayWeekStarts }
+    : undefined;
 
   // Every agent can see who it is acting as.
   server.registerTool(
@@ -97,14 +102,21 @@ export function registerAgentTools(server: McpServer, ctx: AgentContext) {
       "get_my_shifts",
       {
         title: "My shifts",
-        description: "Your published shifts between two dates, with start and end times in the company's time zone.",
+        description:
+          "Your published shifts between two dates, with start and end times in the company's time zone. If your role can edit the schedule, each shift also has its pay rate, regular and overtime hours and estimated cost, with totals under labor.",
         inputSchema: z.object(range),
         annotations: readOnly,
       },
       async (args) =>
         runLogged(ctx, "get_my_shifts", args, async () => {
           requireScope(ctx, "schedule:own");
-          return listShifts(auth.companyId, tz, args, { userId: auth.userId, publishedOnly: true });
+          return listShifts(
+            auth.companyId,
+            tz,
+            args,
+            { userId: auth.userId, publishedOnly: true },
+            { labor: laborOption },
+          );
         }),
     );
     server.registerTool(
@@ -163,14 +175,20 @@ export function registerAgentTools(server: McpServer, ctx: AgentContext) {
       {
         title: "Schedule",
         description:
-          "Every shift between two dates, including unpublished drafts and open (unassigned) shifts. Give teamId to see one team only.",
+          "Every shift between two dates, including unpublished drafts and open (unassigned) shifts. Give teamId to see one team only. Each shift has its pay rate, regular and overtime hours and estimated cost, and labor has the totals by person and by job, as in the schedule page's labor summary.",
         inputSchema: z.object({ teamId: z.uuid().optional(), ...range }),
         annotations: readOnly,
       },
       async (args) =>
         runLogged(ctx, "get_schedule", args, async () => {
           requireScope(ctx, "schedule:all");
-          return listShifts(auth.companyId, tz, args, { teamId: args.teamId, publishedOnly: false });
+          return listShifts(
+            auth.companyId,
+            tz,
+            args,
+            { teamId: args.teamId, publishedOnly: false },
+            { labor: laborOption },
+          );
         }),
     );
     if (can(access, "employees", "view")) {

@@ -5,6 +5,9 @@ import { loadEmployeeBoard } from "@/lib/employee-board";
 import { loadShiftSwapBoard } from "@/lib/shift-swap";
 import { entrySummary, toUnavailableEntry } from "@/lib/scheduling/availability";
 import { addDateKey, isDateKey, zonedDayStart, zonedTodayKey } from "@/lib/scheduling/zoned";
+import { allocateOvertime, parseOvertimeRules, type OvertimeSplit } from "@/lib/scheduling/labor-rules";
+import { workweekStartKey } from "@/lib/scheduling/range";
+import { resolvePayRate } from "@/lib/scheduling/totals";
 
 // Read-only views for AI agents. Times are in the company's time zone, as
 // "YYYY-MM-DD" dates and "HH:mm" clock times, so an agent never has to do
@@ -44,6 +47,7 @@ export async function listShifts(
   timezone: string,
   range: Partial<DateRange>,
   filter: { userId?: string; teamId?: string; publishedOnly: boolean },
+  options: { labor?: { weekStarts: string } } = {},
 ) {
   const { from, to, start, end } = resolveRange(range, timezone);
   const rows = await prisma.shift.findMany({
@@ -56,39 +60,190 @@ export async function listShifts(
     },
     include: {
       team: { select: { name: true } },
-      job: { select: { name: true } },
+      job: { select: { name: true, hourlyRate: true } },
       user: { select: { id: true, name: true, email: true } },
       breaks: true,
     },
     orderBy: [{ start: "asc" }],
     take: 2000,
   });
+  const labor = options.labor
+    ? await laborFor(companyId, timezone, options.labor.weekStarts, from, to, rows)
+    : null;
+  const shifts = rows.map((row) => {
+    const breakMs = row.breaks.reduce(
+      (sum, item) => sum + (item.stop.getTime() - item.start.getTime()),
+      0,
+    );
+    return {
+      shiftId: row.id,
+      date: formatInTimeZone(row.start, timezone, "yyyy-MM-dd"),
+      start: clock(row.start, timezone),
+      end: clock(row.stop, timezone),
+      team: row.team.name,
+      job: row.job?.name ?? null,
+      person: row.user ? row.user.name || row.user.email : null,
+      personId: row.user?.id ?? null,
+      published: row.published,
+      hoursWithoutBreaks: hours(row.stop.getTime() - row.start.getTime() - breakMs),
+      breaks: row.breaks.map((item) => ({
+        start: clock(item.start, timezone),
+        end: clock(item.stop, timezone),
+      })),
+      ...(labor ? labor.shift(row) : {}),
+    };
+  });
+  return { timezone, from, to, shifts, ...(labor ? { labor: labor.summary(shifts) } : {}) };
+}
+
+type LaborRow = {
+  id: string;
+  start: Date;
+  stop: Date;
+  userId: string | null;
+  job: { name: string; hourlyRate: unknown } | null;
+  user: { id: string; name: string | null; email: string } | null;
+  breaks: { start: Date; stop: Date }[];
+};
+
+function asTimed(row: { id: string; start: Date; stop: Date; userId: string | null; breaks: { start: Date; stop: Date }[] }) {
   return {
+    id: row.id,
+    start: row.start.toISOString(),
+    stop: row.stop.toISOString(),
+    userId: row.userId,
+    breaks: row.breaks.map((item) => ({ start: item.start.toISOString(), stop: item.stop.toISOString() })),
+  };
+}
+
+function money(amount: number) {
+  return Math.round(amount * 100) / 100;
+}
+
+/**
+ * Pay rates, overtime and estimated labor cost, worked out the way the
+ * schedule page's labor summary does: the person's rate in this company
+ * (or their home company's rate when they're on loan), else the job's rate;
+ * overtime at 1.5x under the company's overtime rules, counting each
+ * person's whole workweek in every company; unassigned shifts cost nothing.
+ */
+async function laborFor(
+  companyId: string,
+  timezone: string,
+  weekStarts: string,
+  from: string,
+  to: string,
+  rows: LaborRow[],
+) {
+  const people = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])))];
+  const weekFrom = workweekStartKey(from, weekStarts);
+  const weekTo = addDateKey(workweekStartKey(to, weekStarts), 7);
+  const [company, personShifts, users] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { overtimeRules: true } }),
+    people.length
+      ? prisma.shift.findMany({
+          where: {
+            userId: { in: people },
+            start: { lt: zonedDayStart(weekTo, timezone) },
+            stop: { gt: zonedDayStart(weekFrom, timezone) },
+          },
+          select: { id: true, start: true, stop: true, userId: true, breaks: true },
+        })
+      : [],
+    people.length
+      ? prisma.user.findMany({
+          where: { id: { in: people } },
+          select: {
+            id: true,
+            homeCompanyId: true,
+            directoryEntries: { select: { companyId: true, hourlyRate: true } },
+          },
+        })
+      : [],
+  ]);
+
+  const personRate = new Map<string, number | null>();
+  for (const user of users) {
+    const local = user.directoryEntries.find((entry) => entry.companyId === companyId);
+    const home = user.directoryEntries.find((entry) => entry.companyId === user.homeCompanyId);
+    const raw = local ? local.hourlyRate : home?.hourlyRate;
+    const rate = raw == null ? null : Number(raw);
+    personRate.set(user.id, rate != null && Number.isFinite(rate) && rate > 0 ? rate : null);
+  }
+
+  const timed = new Map(personShifts.map((row) => [row.id, asTimed(row)]));
+  for (const row of rows) if (!timed.has(row.id)) timed.set(row.id, asTimed(row));
+  const splits: Map<string, OvertimeSplit> = allocateOvertime(
+    [...timed.values()],
+    parseOvertimeRules(company?.overtimeRules),
     timezone,
-    from,
-    to,
-    shifts: rows.map((row) => {
-      const breakMs = row.breaks.reduce(
-        (sum, item) => sum + (item.stop.getTime() - item.start.getTime()),
-        0,
-      );
+    weekStarts,
+  );
+
+  type Figures = { payRate: number | null; regularHours: number; overtimeHours: number; estimatedCost: number | null };
+  const figures = new Map<string, Figures>();
+  for (const row of rows) {
+    const split = splits.get(row.id) ?? { regularMs: 0, otMs: 0 };
+    const jobRate = row.job?.hourlyRate == null ? null : Number(row.job.hourlyRate);
+    const payRate = row.userId ? resolvePayRate(personRate.get(row.userId), jobRate) : null;
+    figures.set(row.id, {
+      payRate,
+      regularHours: hours(split.regularMs),
+      overtimeHours: hours(split.otMs),
+      estimatedCost:
+        payRate == null
+          ? null
+          : money((split.regularMs / 3_600_000) * payRate + (split.otMs / 3_600_000) * payRate * 1.5),
+    });
+  }
+
+  return {
+    shift(row: { id: string }) {
+      return figures.get(row.id)!;
+    },
+    summary(shifts: Array<{ shiftId: string; person: string | null; personId: string | null; job: string | null }>) {
+      let cost = 0;
+      let regular = 0;
+      let overtime = 0;
+      let withoutRate = 0;
+      const byPerson = new Map<string, { person: string; hours: number; overtimeHours: number; estimatedCost: number }>();
+      const byJob = new Map<string, { job: string; hours: number; estimatedCost: number }>();
+      for (const shift of shifts) {
+        const item = figures.get(shift.shiftId)!;
+        regular += item.regularHours;
+        overtime += item.overtimeHours;
+        if (!shift.person || !shift.personId) continue;
+        if (item.estimatedCost == null) withoutRate += 1;
+        const amount = item.estimatedCost ?? 0;
+        cost += amount;
+        const person = byPerson.get(shift.personId) ?? { person: shift.person, hours: 0, overtimeHours: 0, estimatedCost: 0 };
+        person.hours += item.regularHours + item.overtimeHours;
+        person.overtimeHours += item.overtimeHours;
+        person.estimatedCost += amount;
+        byPerson.set(shift.personId, person);
+        const jobName = shift.job ?? "No job";
+        const job = byJob.get(jobName) ?? { job: jobName, hours: 0, estimatedCost: 0 };
+        job.hours += item.regularHours + item.overtimeHours;
+        job.estimatedCost += amount;
+        byJob.set(jobName, job);
+      }
+      const tidy = <T extends { hours: number; estimatedCost: number; overtimeHours?: number }>(item: T) => ({
+        ...item,
+        hours: Math.round(item.hours * 100) / 100,
+        ...(item.overtimeHours != null ? { overtimeHours: Math.round(item.overtimeHours * 100) / 100 } : {}),
+        estimatedCost: money(item.estimatedCost),
+      });
       return {
-        shiftId: row.id,
-        date: formatInTimeZone(row.start, timezone, "yyyy-MM-dd"),
-        start: clock(row.start, timezone),
-        end: clock(row.stop, timezone),
-        team: row.team.name,
-        job: row.job?.name ?? null,
-        person: row.user ? row.user.name || row.user.email : null,
-        personId: row.user?.id ?? null,
-        published: row.published,
-        hoursWithoutBreaks: hours(row.stop.getTime() - row.start.getTime() - breakMs),
-        breaks: row.breaks.map((item) => ({
-          start: clock(item.start, timezone),
-          end: clock(item.stop, timezone),
-        })),
+        currency: "USD",
+        note: "Estimate: hours times pay rate, overtime at 1.5x. Unassigned shifts and people without a pay rate add nothing.",
+        hours: Math.round((regular + overtime) * 100) / 100,
+        overtimeHours: Math.round(overtime * 100) / 100,
+        estimatedCost: money(cost),
+        assignedShiftsWithoutPayRate: withoutRate,
+        byPerson: [...byPerson.values()].map(tidy).sort((a, b) => b.estimatedCost - a.estimatedCost),
+        byJob: [...byJob.values()].map(tidy).sort((a, b) => b.estimatedCost - a.estimatedCost),
       };
-    }),
+    },
   };
 }
 

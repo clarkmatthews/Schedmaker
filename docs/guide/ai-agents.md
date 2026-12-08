@@ -6,6 +6,8 @@ You can connect an AI assistant, such as Claude, to Schedmaker. The assistant ca
 
 An Administrator turns it on in **Settings → AI agents → Allow AI agent connections**. It's off for every new company. Turning it off stops every connected assistant right away, and nobody can connect a new one.
 
+![AI agents settings](../screenshots/settings-agents.png)
+
 Who can see and change this page is set by the **AI agents** row in **Settings → Roles**. Administrators have Edit. Other roles start at None.
 
 ## Connecting an assistant
@@ -24,9 +26,11 @@ You choose these when you approve. An assistant can never do more than your role
 | Choice | What the assistant can do | Your role also needs |
 |---|---|---|
 | Read your own schedule | See your published shifts, your unavailable times, your jobs and the swap board | Nothing extra |
-| Read all schedules and employees | See every team's schedule, including drafts and open shifts. See the employee list and everyone's unavailable times | Scheduling **Edit**. Employees **View** for the employee list. Availability **View** for other people's times. Pay rates only with Employees **Edit** |
+| Read all schedules and employees | See every team's schedule, including drafts and open shifts. See the employee list and everyone's unavailable times | Scheduling **Edit**. Employees **View** for the employee list. Availability **View** for other people's times. Pay rates on the employee list only with Employees **Edit** |
 | Change your availability | Add or remove times you can't work. Mark whole days off for up to 31 days at a time | Availability turned on for the company |
 | Offer and pick up shifts | Offer your shifts, ask for offered or open shifts, take back your offers. Approve or deny requests and cancel offers, if your role can | Shift Swap turned on for the company. Shift Swap **Edit** to approve or deny |
+
+**Labor dollars.** If your role can edit the schedule, the assistant also sees what each shift costs: the pay rate, regular and overtime hours, and an estimated cost, with totals by person and by job. This is the same estimate as the labor summary under the schedule: the person's pay rate, or the job's rate if they have none, with overtime at 1.5 times. Open shifts and people without a rate add nothing. Overtime counts each person's whole workweek, including shifts on other teams and at other companies, so it can be a little higher than the summary for a single team.
 
 Days off work like any unavailable time: they take effect straight away, with no approval step. Managers see them on the schedule as red bars. The assistant also tells you about any published shifts you already have on those days, so you can talk to your manager.
 
