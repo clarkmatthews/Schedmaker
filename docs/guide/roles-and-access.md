@@ -49,6 +49,8 @@ Internal Schedmaker support accounts can open every company with full access. Th
 
 ## Audit log
 
+![Audit log](../screenshots/audit-log.png)
+
 **Settings → Audit log** lists security-relevant changes in the company, newest first: role changes and role edits, password resets, deactivations, changes to managed stores, company and rule settings, and AI agent connections. Each entry shows who did it and when. Give a role **Audit log: View** to let someone read it.
 
 ## What people land on

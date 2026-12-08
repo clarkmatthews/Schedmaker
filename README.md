@@ -217,7 +217,7 @@ Do not run the seed against production: it creates demo accounts with known pass
 
 ### Week view
 
-People down the side, days across the top, Hours/OT on the right, and a labor overview under the grid. Meal-rule warnings appear as a red mark on the shift.
+People down the side, days across the top, Hours/OT on the right, staffing needs under the grid, and a labor overview at the bottom. Rule warnings appear as a red mark on the shift, unavailable times as red bars, and drafts with a dashed outline. Previous, Today and Next, Week or Day, People or Jobs, Publish, and a More menu sit in one toolbar.
 
 ![Week calendar](docs/screenshots/week-view.png)
 
@@ -241,12 +241,17 @@ Dollars use the job’s default hourly rate, or the employee’s override when t
 
 ![Overtime](docs/screenshots/overtime.png)
 
+### Generate week
+
+More → Generate week fills the week with draft shifts from staffing needs, hour limits, availability and labor rules. With the AI assistant on, you can add requests in plain English.
+
+![Generate week](docs/screenshots/generate-week.png)
+
 ### Availability
-<img width="700" height="819" alt="image" src="https://github.com/user-attachments/assets/2f6b6890-ffbd-409d-9d5d-d751f89e4144" />
 
-Thin red lines on the day/hours where an employee is marked as unavailable
+One-off dates and every-week days when someone cannot work. They show as thin red bars on the schedule, and a shift that overlaps one gets a warning.
 
-<img width="890" height="619" alt="image" src="https://github.com/user-attachments/assets/bc65d6e5-a623-4adb-adaa-09b38a33422e" />
+![Availability](docs/screenshots/availability.png)
 
 
 ### Loan Management
@@ -255,12 +260,14 @@ Thin red lines on the day/hours where an employee is marked as unavailable
 
 ### Shift Swapping Marketplace
 
-<img width="1269" height="579" alt="image" src="https://github.com/user-attachments/assets/fc998e55-8716-42a9-9709-4fd50a1de14d" />
+Employees offer and request shifts; a manager approves, seeing each person’s day and week hours after the swap.
+
+![Shift swaps](docs/screenshots/shift-swaps.png)
 
 
 ### Scheduling settings
 
-Location state, meal-break thresholds, overtime rules, and the optional lock on historical dates.
+Feature switches (Availability, Shift Swap, AI assistant), location state, meal-break, overtime and minor rules, fair workweek rules, and the optional lock on historical dates.
 
 ![Scheduling settings for California meal and overtime rules](docs/screenshots/settings-scheduling.png)
 
@@ -284,7 +291,25 @@ None, View, or Edit for each section, including the ability to create companies.
 
 ### Employee Management
 
-<img width="1186" height="842" alt="image" src="https://github.com/user-attachments/assets/742f4a0b-331e-4ee3-9042-dfd65cd68dae" />
+![Employees](docs/screenshots/employees.png)
+
+### AI agents
+
+Settings → AI agents: turn on connections, copy the MCP server URL, see who is connected, revoke access, and follow every action an agent takes.
+
+![AI agents settings](docs/screenshots/settings-agents.png)
+
+### Audit log
+
+Role changes, password resets, deactivations, settings changes and agent connections, with who did it and when.
+
+![Audit log](docs/screenshots/audit-log.png)
+
+### My account
+
+Profile, password, two-step sign-in, a private calendar link, and the AI assistants you have connected.
+
+![My account](docs/screenshots/account.png)
 
 ---
 

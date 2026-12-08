@@ -4,6 +4,8 @@ The **Employees** page is the company directory. Open it from the hamburger menu
 
 If you do not see Employees in the menu, your role does not include that area.
 
+![Employees](../screenshots/employees.png)
+
 ## What you can set for a person
 
 | Field | What it means |

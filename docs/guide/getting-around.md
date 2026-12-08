@@ -44,6 +44,8 @@ The Schedmaker logo always takes you back to Your companies.
 
 ## My account
 
+![My account](../screenshots/account.png)
+
 **My account** is about you, not about the company.
 
 - Update your name, email, or phone.
