@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { connection } from "next/server";
 import "./globals.css";
@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Schedmaker",
   description: "Employee scheduling for teams",
+  appleWebApp: { capable: true, title: "Schedmaker", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#16302e",
 };
 
 export default async function RootLayout({

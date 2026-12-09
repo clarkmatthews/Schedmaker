@@ -25,6 +25,7 @@ import { AuditLog } from "@/components/settings/audit-log";
 import { loadAgentActivity, loadAgentConnections } from "@/lib/agents/activity";
 import { appBaseUrl } from "@/lib/app-url";
 import { headersOrigin, mcpResourceUrl } from "@/lib/oauth/tokens";
+import { PageHeader } from "@/components/ui/page-header";
 
 function parseSection(
   value: string | undefined,
@@ -154,8 +155,8 @@ export default async function CompanySettingsPage({
   readOnly.agents = false;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-ink">Settings</h1>
+    <div>
+      <PageHeader title="Settings" description={company.name} />
       <SettingsAccordion
         companyId={companyId}
         section={section}

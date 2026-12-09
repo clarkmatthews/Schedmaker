@@ -46,6 +46,8 @@ model User {
   agentConnections AgentConnection[] @relation("AgentConnectionUser")
   agentActions     AgentActionLog[]
   auditEntries     AuditLog[] @relation("AuditActor")
+  timeOffRequests  TimeOffRequest[] @relation("TimeOffRequester")
+  pushSubscriptions PushSubscription[]
 }
 
 model Unavailability {
@@ -59,8 +61,12 @@ model Unavailability {
   startMinutes Int?
   endMinutes   Int?
   createdAt    DateTime  @default(now())
+  /// Set when the entry was made by approving a time-off request.
+  timeOffRequestId String?         @db.Uuid
+  timeOffRequest   TimeOffRequest? @relation(fields: [timeOffRequestId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([timeOffRequestId])
 }
 
 model AuthRateLimit {
@@ -125,6 +131,7 @@ model Company {
   agentConnections AgentConnection[]
   agentActions     AgentActionLog[]
   auditEntries     AuditLog[]
+  timeOffRequests  TimeOffRequest[]
 }
 
 model MmsScheduleShare {
@@ -571,4 +578,44 @@ model AuditLog {
   createdAt    DateTime @default(now())
 
   @@index([companyId, createdAt])
+}
+
+/// A request for days off that a manager approves. Approving it creates one
+/// dated Unavailability entry per day. status: pending, approved, denied, cancelled.
+model TimeOffRequest {
+  id           String    @id @default(uuid()) @db.Uuid
+  companyId    String    @db.Uuid
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId       String    @db.Uuid
+  user         User      @relation("TimeOffRequester", fields: [userId], references: [id], onDelete: Cascade)
+  startDate    DateTime  @db.Date
+  endDate      DateTime  @db.Date
+  allDay       Boolean   @default(true)
+  startMinutes Int?
+  endMinutes   Int?
+  note         String    @default("")
+  status       String    @default("pending")
+  decidedById  String?   @db.Uuid
+  decidedAt    DateTime?
+  decisionNote String    @default("")
+  createdAt    DateTime  @default(now())
+  entries      Unavailability[]
+
+  @@index([companyId, status])
+  @@index([userId])
+}
+
+/// A browser or phone that asked for push notifications.
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String   @default("")
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
 }

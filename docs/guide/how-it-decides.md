@@ -54,7 +54,9 @@ Unassigned shifts only use the daily rule.
 
 ## Availability and time off
 
-Employees record times they **cannot** work from **Availability** in the hamburger menu. An entry is one calendar day or the same weekday every week, either all day or between a start and end time. It is saved on the person and takes effect right away, with no approval step. It applies at every restaurant that person works, including loans.
+Employees record times they **cannot** work from **Availability** in the menu. An entry is one calendar day or the same weekday every week, either all day or between a start and end time. It is saved on the person and takes effect right away, with no approval step. It applies at every restaurant that person works, including loans.
+
+For days off that a manager should agree to, use **Time off** at the bottom of the same page. Pick the first and last day (up to 31 days), all day or between two times, and add a note if you like. Your request waits until someone whose role has **Availability** Edit approves or denies it, and you get a notification and an email either way. Once approved, the days show as unavailable on the schedule, with the same red bars and warnings. People who can approve time off get their own requests approved straight away. Approvers see the waiting requests on the Availability page, with any published shifts the person already has on those days, and a count next to **Availability** in the menu. Either side can cancel a request; cancelling removes the days again.
 
 Everyone can add and remove their own entries. A role with **Availability** View can see everyone’s entries in the company. Edit can change them.
 

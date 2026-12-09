@@ -1,6 +1,6 @@
 # Company settings
 
-Open **Company settings** from the hamburger menu. The page is a stack of sections. Click a section name to open it. What you can see or change depends on your role.
+Open **Settings** from the menu. The sections are listed on the left, in four groups: Workplace, Scheduling, Notifications and Access. Click one to open it. On a phone, pick the section from the list at the top. What you can see or change depends on your role; a section you can only look at is marked **View only**.
 
 ![Company settings](../screenshots/settings-company.png)
 

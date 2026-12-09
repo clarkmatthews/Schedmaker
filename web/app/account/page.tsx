@@ -3,9 +3,12 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { listMenuCompanies } from "@/lib/permissions";
 import { AppShell } from "@/components/app/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
 import { AccountSettings } from "@/components/account/account-settings";
 import { ConnectedApps } from "@/components/account/connected-apps";
 import { CalendarLink } from "@/components/account/calendar-link";
+import { PushSettings } from "@/components/account/push-settings";
+import { pushConfigured } from "@/lib/push";
 import { TwoFactorSettings } from "@/components/account/two-factor-settings";
 import { loadMyConnections } from "@/lib/agents/activity";
 
@@ -24,6 +27,7 @@ export default async function AccountPage() {
 
   return (
     <AppShell companies={menuCompanies}>
+      <PageHeader title="My account" description="Your profile, sign-in and calendar. These follow you to every company you work for." />
       <AccountSettings
         user={{
           name: user.name,
@@ -37,6 +41,7 @@ export default async function AccountPage() {
           recoveryLeft={user.totpRecoveryCodes.length}
           required={user.support}
         />
+        <PushSettings publicKey={pushConfigured() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : null} />
         <CalendarLink
           createdAt={
             user.icalToken.startsWith("sha256:") && user.icalTokenCreatedAt
@@ -44,12 +49,8 @@ export default async function AccountPage() {
               : null
           }
         />
+        {connections.length > 0 ? <ConnectedApps rows={connections} /> : null}
       </AccountSettings>
-      {connections.length > 0 ? (
-        <div className="mt-8">
-          <ConnectedApps rows={connections} />
-        </div>
-      ) : null}
     </AppShell>
   );
 }

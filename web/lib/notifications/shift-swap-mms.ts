@@ -2,6 +2,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { prisma } from "@/lib/db";
 import { sendText, textConfigReady, type MmsConfig } from "@/lib/notifications/mms";
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "@/lib/secrets";
+import { pushToUsers } from "@/lib/push";
 
 export type SwapNoticeCompany = {
   id: string;
@@ -69,7 +70,16 @@ async function twilioConfig(company: SwapNoticeCompany): Promise<MmsConfig | nul
   }
 }
 
+/** Texts (when the company has texting on) and phone notifications for a swap change. */
 export async function textShiftSwap(company: SwapNoticeCompany, people: Person[], body: string) {
+  await pushToUsers(
+    people.map((person) => person.id),
+    {
+      title: "Shift Swap",
+      body: body.startsWith(`${company.name}: `) ? body.slice(company.name.length + 2) : body,
+      url: `/app/companies/${company.id}/shift-swaps`,
+    },
+  );
   const recipients = people.filter((person) => person.phoneNumber);
   if (!company.mmsEnabled || recipients.length === 0) return;
 

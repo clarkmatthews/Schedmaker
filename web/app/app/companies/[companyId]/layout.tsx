@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { can, canEnterCompany, getCompanyAccess, menuCapabilities } from "@/lib/permissions";
 import { AppShell } from "@/components/app/app-shell";
+import { pendingTimeOffCount } from "@/lib/services/time-off";
 
 export default async function CompanyLayout({
   children,
@@ -59,6 +60,11 @@ export default async function CompanyLayout({
         availability: company.availabilityEnabled,
       });
 
+  const pendingTimeOff =
+    capabilities.availability && company.availabilityEnabled && can(access, "availability", "edit")
+      ? await pendingTimeOffCount(company.id)
+      : 0;
+
   return (
     <AppShell
       companyId={company.id}
@@ -67,6 +73,7 @@ export default async function CompanyLayout({
       teams={company.teams.map((team) => ({ id: team.id, name: team.name }))}
       loanSwaps={otherLoans.map((row) => ({ id: row.company.id, name: row.company.name }))}
       narrowMenu={loanOnly}
+      pendingTimeOff={pendingTimeOff}
     >
       {children}
     </AppShell>

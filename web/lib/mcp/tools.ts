@@ -18,7 +18,6 @@ import {
 import {
   createUnavailability,
   deleteUnavailability,
-  revalidateAvailabilityFor,
 } from "@/lib/services/availability";
 import {
   approveClaim,
@@ -28,7 +27,7 @@ import {
   offerShift,
   withdrawOffer,
 } from "@/lib/services/shift-swaps";
-import { addDateKey } from "@/lib/scheduling/zoned";
+import { MAX_TIME_OFF_DAYS, requestTimeOff, timeOffBoard } from "@/lib/services/time-off";
 
 const dateKey = z
   .string()
@@ -123,14 +122,28 @@ export function registerAgentTools(server: McpServer, ctx: AgentContext) {
       "get_my_availability",
       {
         title: "My unavailable times",
-        description: "The times you've said you can't work: one-off dates and every-week days.",
+        description:
+          "The times you've said you can't work (one-off dates and every-week days), and your recent time-off requests with their status (pending, approved, denied or cancelled).",
         inputSchema: z.object({}),
         annotations: readOnly,
       },
       async () =>
         runLogged(ctx, "get_my_availability", {}, async () => {
           requireScope(ctx, "schedule:own");
-          return { timezone: tz, entries: await availabilityFor([auth.userId]) };
+          const [entries, board] = await Promise.all([
+            availabilityFor([auth.userId]),
+            timeOffBoard(auth.userId, auth.companyId).catch(() => null),
+          ]);
+          const timeOffRequests = (board?.mine ?? []).map((item) => ({
+            requestId: item.id,
+            from: item.from,
+            to: item.to,
+            allDay: item.allDay,
+            status: item.status,
+            note: item.note || undefined,
+            managerNote: item.decisionNote || undefined,
+          }));
+          return { timezone: tz, entries, timeOffRequests };
         }),
     );
   }
@@ -295,35 +308,42 @@ export function registerAgentTools(server: McpServer, ctx: AgentContext) {
       "request_time_off",
       {
         title: "Take days off",
-        description: `Marks you unavailable all day on every date from from to to (inclusive, at most ${MAX_RANGE_DAYS} days). It takes effect right away; there is no approval step. Tell your manager if shifts are already published on those days.`,
-        inputSchema: z.object({ from: dateKey, to: dateKey }),
+        description: `Asks for time off on every date from from to to (inclusive, at most ${MAX_TIME_OFF_DAYS} days), all day unless start and end are given. A manager approves or denies the request and the person is notified; people whose role can approve time off get theirs approved right away. Once approved, the days show as unavailable on the schedule.`,
+        inputSchema: z.object({
+          from: dateKey,
+          to: dateKey,
+          start: clockTime.optional().describe("Start time each day, for part-day time off."),
+          end: clockTime.optional().describe("End time each day, for part-day time off."),
+          note: z.string().max(500).optional().describe("A short note for the manager."),
+        }),
         annotations: writes,
       },
       async (args) =>
-        runLogged(ctx, "request_time_off", args, async () => {
+        runLogged(ctx, "request_time_off", { from: args.from, to: args.to, start: args.start, end: args.end }, async () => {
           requireScope(ctx, "availability:write");
-          const { from, to } = resolveRange(args, tz);
-          const added: string[] = [];
-          const already: string[] = [];
-          for (let day = from; day <= to; day = addDateKey(day, 1)) {
-            try {
-              await createUnavailability(
-                auth.userId,
-                auth.userId,
-                { kind: "date", date: day, allDay: true },
-                { revalidate: false },
-              );
-              added.push(day);
-            } catch (error) {
-              if (error instanceof ActionError && error.message.includes("already saved")) already.push(day);
-              else throw error;
-            }
-          }
-          await revalidateAvailabilityFor(auth.userId);
-          const shifts = await listShifts(auth.companyId, tz, { from, to }, { userId: auth.userId, publishedOnly: true });
+          if (Boolean(args.start) !== Boolean(args.end)) throw new ActionError("Give both start and end, or neither.");
+          const toMinutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+          const result = await requestTimeOff(auth.userId, auth.companyId, {
+            from: args.from,
+            to: args.to,
+            allDay: !args.start,
+            startMinutes: args.start ? toMinutes(args.start) : null,
+            endMinutes: args.end ? toMinutes(args.end) : null,
+            note: args.note,
+          });
+          const shifts = await listShifts(
+            auth.companyId,
+            tz,
+            { from: args.from, to: args.to },
+            { userId: auth.userId, publishedOnly: true },
+          );
           return {
-            daysAdded: added,
-            alreadyMarked: already,
+            requestId: result.id,
+            status: result.status,
+            message:
+              result.status === "approved"
+                ? "Approved. The days are marked unavailable."
+                : "Sent for approval. A manager will approve or deny it.",
             publishedShiftsOnThoseDays: shifts.shifts,
           };
         }),

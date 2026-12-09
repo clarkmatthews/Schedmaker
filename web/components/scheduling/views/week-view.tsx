@@ -146,7 +146,7 @@ export function WeekView({
                   return (
                     <td
                       key={day.toISOString()}
-                      className="group min-w-36 border-l border-border p-1 hover:bg-teal/5"
+                      className="group min-w-28 border-l border-border p-1 hover:bg-teal/5"
                       onClick={() => onCreate?.(day, row.id)}
                       onDragOver={(event) => {
                         if (!onPlace) return;
@@ -173,7 +173,7 @@ export function WeekView({
                                 className={`truncate rounded-sm bg-red-600 text-[10px] font-medium leading-4 text-white ${bar.allDay ? "h-1" : "px-1"}`}
                                 onClick={(event) => event.stopPropagation()}
                               >
-                                {bar.allDay ? null : bar.label}
+                                {bar.allDay ? null : bar.shortLabel}
                               </div>
                             ))
                           : null}

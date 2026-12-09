@@ -7,7 +7,20 @@ import { LoanedMark } from "@/components/scheduling/loaned-mark";
 import { SHIFT_DRAG_TYPE, type CalendarShift, type ViewBy } from "@/components/scheduling/types";
 import { beginShiftDrag, endShiftDrag } from "@/lib/scheduling/shift-drag";
 
-function BreakOverlay({ shift }: { shift: CalendarShift }) {
+/** "9a", "12:30p": short enough for a week-view card. */
+function shortTime(iso: string, timezone: string) {
+  return formatInTimeZone(parseISO(iso), timezone, "h:mma")
+    .replace(":00", "")
+    .replace("AM", "a")
+    .replace("PM", "p");
+}
+
+/**
+ * Where the breaks fall in the shift. A full-height pattern on the day
+ * timeline; a thin strip along the bottom of week cards so it never covers
+ * the text.
+ */
+function BreakOverlay({ shift, strip = false }: { shift: CalendarShift; strip?: boolean }) {
   const start = parseISO(shift.start).getTime();
   const duration = parseISO(shift.stop).getTime() - start;
   if (duration <= 0 || shift.breaks.length === 0) return null;
@@ -20,7 +33,10 @@ function BreakOverlay({ shift }: { shift: CalendarShift }) {
         return (
           <span
             key={item.id}
-            className="break-hatch pointer-events-none absolute top-0 h-full"
+            className={cn(
+              "break-hatch pointer-events-none absolute",
+              strip ? "bottom-0 h-1.5" : "top-0 h-full",
+            )}
             style={{ left: `${left}%`, width: `${Math.max(width, 4)}%` }}
           />
         );
@@ -46,9 +62,35 @@ export function ShiftCard({
   canEdit?: boolean;
   onOpen?: (shift: CalendarShift) => void;
 }) {
-  const startLabel = formatInTimeZone(parseISO(shift.start), timezone, "h:mm a");
-  const stopLabel = formatInTimeZone(parseISO(shift.stop), timezone, "h:mm a");
+  const fullLabel = `${formatInTimeZone(parseISO(shift.start), timezone, "h:mm a")}–${formatInTimeZone(parseISO(shift.stop), timezone, "h:mm a")}`;
+  const timeLabel = compact
+    ? fullLabel
+    : `${shortTime(shift.start, timezone)}–${shortTime(shift.stop, timezone)}`;
   const external = Boolean(shift.external);
+  const warned = !external && Boolean(shift.warnings?.length);
+  const warningIcon = warned ? (
+    <span
+      className={cn(
+        "group/warn inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white ring-1 ring-white",
+        compact ? "relative" : "absolute right-1 top-1",
+      )}
+      title={shift.warnings!.map((item) => item.message).join("\n")}
+    >
+      !
+      <span
+        className={cn(
+          "pointer-events-none absolute bottom-full z-40 mb-1 hidden w-56 rounded bg-ink px-2 py-1 text-left text-[11px] font-normal normal-case leading-snug text-white shadow-lg group-hover/warn:block",
+          compact ? "left-0" : "right-0",
+        )}
+      >
+        {shift.warnings!.map((item) => (
+          <span key={item.code} className="block">
+            {item.message}
+          </span>
+        ))}
+      </span>
+    </span>
+  ) : null;
   return (
     <button
       type="button"
@@ -93,19 +135,22 @@ export function ShiftCard({
     >
       {external ? null : (
       <div className="pointer-events-none absolute inset-0 overflow-hidden rounded">
-        <BreakOverlay shift={shift} />
+        <BreakOverlay shift={shift} strip={!compact} />
       </div>
       )}
+      {compact ? null : warningIcon}
       <div
         className={cn(
           "relative",
           compact && "flex h-full items-center justify-between gap-2",
+          !compact && warned && "pr-4",
         )}
+        title={compact ? undefined : fullLabel}
       >
         {external ? (
           <>
             <div className={cn("font-semibold", compact && "min-w-0 truncate")}>
-              {startLabel}–{stopLabel}
+              {fullLabel}
             </div>
             <div className={cn("truncate", compact && "text-right")}>
               {shift.externalCompanyName}
@@ -114,27 +159,13 @@ export function ShiftCard({
         ) : (
         <>
         <div className={cn("font-semibold", compact && "flex min-w-0 shrink-0 items-center gap-1")}>
-          {shift.warnings?.length ? (
-            <span
-              className="group/warn relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold leading-none text-white"
-              title={shift.warnings.map((item) => item.message).join("\n")}
-            >
-              !
-              <span className="pointer-events-none absolute bottom-full left-0 z-40 mb-1 hidden w-56 rounded bg-ink px-2 py-1 text-left text-[11px] font-normal normal-case leading-snug text-white shadow-lg group-hover/warn:block">
-                {shift.warnings.map((item) => (
-                  <span key={item.code} className="block">
-                    {item.message}
-                  </span>
-                ))}
-              </span>
-            </span>
-          ) : null}
+          {compact ? warningIcon : null}
           {shift.generated ? (
             <span className="shrink-0" title="Made by Generate week" aria-label="Generated">
               ✦
             </span>
           ) : null}
-          {startLabel}–{stopLabel}
+          {timeLabel}
           {shift.published ? null : compact ? (
             <span className="ml-1 uppercase">Draft</span>
           ) : null}

@@ -45,6 +45,14 @@ const nextConfig: NextConfig = {
       },
       { source: "/api/:path*", headers: [assetPolicy] },
       { source: "/_next/:path*", headers: [assetPolicy] },
+      {
+        source: "/sw.js",
+        headers: [
+          assetPolicy,
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        ],
+      },
     ];
   },
 };

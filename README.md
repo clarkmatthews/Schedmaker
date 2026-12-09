@@ -45,9 +45,11 @@ Warnings are visual. They do not block save, so you can still post a non-complia
 
 **Enable Availability** is on for each company until it is turned off under Scheduling settings. While it is off, the menu item, page, schedule bars, and overlap warnings are hidden for that company.
 
-**Availability** is in the hamburger menu next to My account, and it keeps the same menu as the rest of that company. An employee sees the items their role already shows. A manager sees the full company menu.
+**Availability** is in the company menu. An employee sees the items their role already shows. A manager sees the full company menu.
 
 Everyone can record times they cannot work. An entry is either one calendar day or the same weekday every week, for the whole day or a start and end time. It is saved on that person and applies at every restaurant, including loans, as soon as it is saved. There is no approval step.
+
+**Time off** is on the same page and does have an approval step. A person asks for a range of days (up to 31), all day or between two times, with an optional note. Anyone whose role has Availability **Edit** approves or denies it, sees any published shifts the person already has on those days, and sees a count of waiting requests next to Availability in the menu. Both sides get a phone notification and an email. Approved days become ordinary unavailable entries, so the red bars and warnings work as above; cancelling removes them. Approvers' own requests are approved straight away. Approvals, denials and cancellations of approved time off are in the audit log.
 
 - The Employee role stays at None. People still add and remove only their own entries.
 - **Availability** is a role section with None, View, and Edit, in the same group as Employees and Scheduling. Restaurant managers and company managers have Edit. Existing Restaurant manager roles are updated to Edit. Other custom roles stay None until an administrator changes them.
@@ -99,7 +101,7 @@ Every person has one **home store**. The home store can loan them to other compa
 
 ### Employee loan management
 
-**Employee loans** is a management tool in the hamburger menu. It is available to Administrators and to anyone whose role can edit Company settings.
+**Employee loans** is a management tool in the menu. It is available to Administrators and to anyone whose role can edit Company settings.
 
 - The list is everyone currently loaned out from a store you can administer: name, home store, and each destination.
 - **Change** replaces that person’s full set of loans. **Remove** ends one destination. When the last destination is removed, they leave the list.
@@ -144,6 +146,7 @@ Choosing a US state loads that state’s meal and overtime defaults (California 
 
 - Sign up, login, activation links, and password reset via Auth.js.
 - Company admins manage people and settings; workers see their own schedule context.
+- The app can be installed on a phone's home screen (web app manifest and a service worker). People turn on **Phone notifications** per device in My account and then get Web Push notifications when a schedule is posted, a shift swap changes or a shift is offered, and when time off is asked for or decided. Set the `VAPID` variables to turn this on.
 - Email (Mailgun) is optional. Weekly schedule MMS is configured per company in Settings → MMS (Twilio). If MMS is off, publish messages print to the server console.
 
 ### AI agents (MCP server)
@@ -196,7 +199,35 @@ docker compose up -d
 | `ANTHROPIC_API_KEY` | Optional. Turns on the AI assistant (Claude Haiku) for companies that switch it on | Optional |
 | `SOLVER_SECRET` | Optional. When unset, the app and the solver function derive a shared secret from `AUTH_SECRET` | Optional |
 | `SOLVER_URL` | Leave unset; the app calls its own `/api/solve` | Leave unset |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Phone notifications. See [Phone notifications (VAPID keys)](#phone-notifications-vapid-keys) below | Same values, or leave unset |
 | `CRON_SECRET` | `openssl rand -hex 32`. Vercel Cron sends it to `/api/cron/cleanup`, which deletes expired tokens, codes and old logs once a day | Optional |
+
+### Phone notifications (VAPID keys)
+
+Push notifications use the Web Push standard, which needs one VAPID key pair per site. It is free and needs no outside account: browsers' own push services (Apple, Google, Mozilla, Microsoft) deliver the messages.
+
+1. Make a key pair once, on any computer:
+
+   ```bash
+   cd web
+   npx web-push generate-vapid-keys
+   ```
+
+   It prints a **Public Key** and a **Private Key**.
+2. In Vercel → Settings → Environment Variables, add:
+
+   | Variable | Value |
+   | --- | --- |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | The public key |
+   | `VAPID_PRIVATE_KEY` | The private key. Mark it **Sensitive**; never commit it |
+   | `VAPID_SUBJECT` | `mailto:` plus an address push services can contact about problems, for example `mailto:ops@your-domain` |
+
+   Use the same three values for Production and Preview if they share a database. Subscriptions are saved in the database and only work with the key pair that made them.
+3. Redeploy. My account now shows **Turn on notifications**. Until the keys are set, it says notifications aren't set up and nothing is sent.
+
+Keep the same key pair from then on. A new pair makes every saved subscription stop working, and people have to turn notifications on again on each device. If the private key leaks, make a new pair anyway and tell people to turn notifications back on.
+
+For local development, put the same three variables in `web/.env.local` (any pair works; make a separate one for local). Push needs HTTPS or `localhost`, and does not work in private or incognito windows. On iPhone and iPad (iOS 16.4 or later), notifications only work after Schedmaker is added to the home screen and opened from there.
 
 Database migrations run during the build only for production deployments (`scripts/migrate-if-production.mjs`). Give Preview its own `DATABASE_URL` and run `npx prisma migrate deploy` against it yourself; a preview build never changes the production database.
 

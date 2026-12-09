@@ -26,6 +26,9 @@ const LABELS: Record<string, string> = {
   "agents.disabled": "Turned off AI agent connections",
   "agents.connected": "Connected an AI agent",
   "agents.connection_revoked": "Revoked an AI agent",
+  "time_off.approved": "Approved time off",
+  "time_off.denied": "Denied time off",
+  "time_off.cancelled": "Cancelled approved time off",
 };
 
 export function AuditLog({ rows, timezone }: { rows: AuditRow[]; timezone: string }) {

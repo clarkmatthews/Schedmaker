@@ -15,6 +15,7 @@ import {
 import { endSlotOptions, slotOptions } from "@/lib/scheduling/time-grid";
 import { Button } from "@/components/ui/button";
 import { FieldError, Label, Select } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 
 function sortEntries(entries: UnavailableEntry[]) {
   return [...entries].sort((a, b) => {
@@ -98,11 +99,10 @@ export function AvailabilityEditor({
   return (
     <div className="space-y-6">
       <div id="availability-editor">
-        <h1 className="text-2xl font-bold text-ink">Availability</h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted">
-          Record a calendar day or a weekly day when you cannot work, for the whole day or for a
-          range of hours. Saved entries apply at every restaurant right away.
-        </p>
+        <PageHeader
+          title="Availability"
+          description="Record a calendar day or a weekly day when you cannot work, for the whole day or for a range of hours. Saved entries apply at every restaurant right away."
+        />
       </div>
 
       {people.length > 1 ? (

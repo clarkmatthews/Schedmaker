@@ -27,12 +27,12 @@ You choose these when you approve. An assistant can never do more than your role
 |---|---|---|
 | Read your own schedule | See your published shifts, your unavailable times, your jobs and the swap board | Nothing extra |
 | Read all schedules and employees | See every team's schedule, including drafts and open shifts. See the employee list and everyone's unavailable times | Scheduling **Edit**. Employees **View** for the employee list. Availability **View** for other people's times. Pay rates on the employee list only with Employees **Edit** |
-| Change your availability | Add or remove times you can't work. Mark whole days off for up to 31 days at a time | Availability turned on for the company |
+| Change your availability | Add or remove times you can't work. Ask for time off, up to 31 days at a time | Availability turned on for the company |
 | Offer and pick up shifts | Offer your shifts, ask for offered or open shifts, take back your offers. Approve or deny requests and cancel offers, if your role can | Shift Swap turned on for the company. Shift Swap **Edit** to approve or deny |
 
 **Labor dollars.** If your role can edit the schedule, the assistant also sees what each shift costs: the pay rate, regular and overtime hours, and an estimated cost, with totals by person and by job. This is the same estimate as the labor summary under the schedule: the person's pay rate, or the job's rate if they have none, with overtime at 1.5 times. Open shifts and people without a rate add nothing. Overtime counts each person's whole workweek, including shifts on other teams and at other companies, so it can be a little higher than the summary for a single team.
 
-Days off work like any unavailable time: they take effect straight away, with no approval step. Managers see them on the schedule as red bars. The assistant also tells you about any published shifts you already have on those days, so you can talk to your manager.
+Time off asked for through the assistant is a normal time-off request: it waits for a manager to approve it, unless your role can approve time off, and then it is approved straight away. The assistant tells you which it is, and about any published shifts you already have on those days. It can also show your recent requests and whether they were approved.
 
 Shift swaps follow the usual rules. A manager still approves who gets a shift, and the same text messages go out as when you use the Shift Swap page.
 

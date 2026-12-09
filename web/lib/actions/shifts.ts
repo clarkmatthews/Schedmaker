@@ -14,6 +14,7 @@ import {
 } from "@/lib/shifts";
 import { notifyNewShifts, notifyRemovedShifts } from "@/lib/notifications";
 import { notifyPublishedSchedule } from "@/lib/notifications/schedule-mms";
+import { pushToUsers } from "@/lib/push";
 import {
   durationSlots,
   END_SLOT,
@@ -934,6 +935,18 @@ export async function bulkPublishShiftsAction(
       } else {
         await notifyRemovedShifts(userId, userShifts);
       }
+    }
+    if (published && notifs.size) {
+      await Promise.all(
+        [...notifs].map(([userId, userShifts]) =>
+          pushToUsers([userId], {
+            title: "New schedule posted",
+            body: `You have ${userShifts.length} new shift${userShifts.length === 1 ? "" : "s"}. Tap to see your schedule.`,
+            url: `/app/companies/${companyId}/teams/${teamId}/scheduling`,
+            tag: `schedule-${teamId}`,
+          }),
+        ),
+      );
     }
 
     revalidateScheduling(companyId, teamId);

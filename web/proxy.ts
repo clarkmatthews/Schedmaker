@@ -13,6 +13,9 @@ function contentSecurityPolicy(nonce: string) {
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self'",
+    // The push-notification service worker and the home-screen manifest.
+    "worker-src 'self'",
+    "manifest-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -69,5 +72,5 @@ export const proxy = auth((req) => {
 
 export const config = {
   // Every page, but not API routes, build assets or the favicon.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icon-).*)"],
 };

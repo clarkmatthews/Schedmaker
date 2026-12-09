@@ -5,6 +5,9 @@ import { availabilityAudience } from "@/lib/availability-access";
 import { ActionError } from "@/lib/permissions";
 import { toUnavailableEntry } from "@/lib/scheduling/availability";
 import { AvailabilityEditor } from "@/components/availability/availability-editor";
+import { TimeOffPanel } from "@/components/availability/time-off-panel";
+import { timeOffBoard } from "@/lib/services/time-off";
+import { zonedTodayKey } from "@/lib/scheduling/zoned";
 
 export default async function CompanyAvailabilityPage({
   params,
@@ -31,12 +34,21 @@ export default async function CompanyAvailabilityPage({
     return entry ? [entry] : [];
   });
 
+  const [company, board] = await Promise.all([
+    prisma.company.findUnique({ where: { id: companyId }, select: { defaultTimezone: true } }),
+    timeOffBoard(session.user.id, companyId),
+  ]);
+  const today = zonedTodayKey(company?.defaultTimezone ?? "UTC");
+
   return (
-    <AvailabilityEditor
-      selfId={audience.selfId}
-      people={audience.people}
-      entries={entries}
-      canReview={audience.canReview}
-    />
+    <div className="space-y-10">
+      <AvailabilityEditor
+        selfId={audience.selfId}
+        people={audience.people}
+        entries={entries}
+        canReview={audience.canReview}
+      />
+      <TimeOffPanel companyId={companyId} today={today} {...board} />
+    </div>
   );
 }

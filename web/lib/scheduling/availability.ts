@@ -26,6 +26,8 @@ export type AvailabilityBar = {
   key: string;
   allDay: boolean;
   label: string;
+  /** "8a–3p" */
+  shortLabel: string;
   startSlot: number;
   endSlot: number;
 };
@@ -151,6 +153,14 @@ function warningMessage(entry: UnavailableEntry, dateKey: string) {
   return `Unavailable ${label}, ${formatMinutes(entry.startMinutes)}–${formatMinutes(entry.endMinutes)}.`;
 }
 
+/** "8a", "3:30p": for the narrow week view. */
+function shortMinutes(minutes: number) {
+  const hour24 = Math.floor(minutes / 60) % 24;
+  const minute = minutes % 60;
+  const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${hour}${minute ? `:${String(minute).padStart(2, "0")}` : ""}${hour24 < 12 ? "a" : "p"}`;
+}
+
 export function availabilityBars(
   entries: UnavailableEntry[],
   userId: string,
@@ -168,6 +178,9 @@ export function availabilityBars(
         label: allDay
           ? "All day"
           : `${formatMinutes(entry.startMinutes!)}–${formatMinutes(entry.endMinutes!)}`,
+        shortLabel: allDay
+          ? "All day"
+          : `${shortMinutes(entry.startMinutes!)}–${shortMinutes(entry.endMinutes!)}`,
         startSlot: allDay ? 0 : entry.startMinutes! / 15,
         endSlot: allDay ? 96 : entry.endMinutes! / 15,
       };

@@ -22,7 +22,7 @@ function day(iso: string | null) {
 
 export function ConnectedApps({ rows }: { rows: Row[] }) {
   return (
-    <section className="rounded-lg border border-border bg-white p-6">
+    <section className="rounded-lg border border-border bg-white p-5">
       <h2 className="mb-1 text-lg font-semibold text-ink">Connected apps</h2>
       <p className="mb-4 text-sm text-muted">
         AI assistants you&rsquo;ve allowed to use Schedmaker as you. Revoke one to stop it right away.

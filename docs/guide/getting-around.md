@@ -25,16 +25,17 @@ A company is the whole workplace. A team is a group you schedule inside that wor
 
 ## The menu
 
-The hamburger icon (three lines) in the top-left opens the menu.
+On a computer or tablet the menu is the sidebar on the left. On a phone, the menu icon (three lines) in the top-left opens it.
 
 When you are inside a company, the menu can show:
 
+- **Schedule**, or **Schedules** with each team underneath
 - **Employees** — the people directory (if your role can see it)
-- Each **team**, with **Scheduling** underneath
-- **Company settings** — hours, roles, teams, and other company setup
-- **My account** — your name, password, and calendar feed
-- **Log out**
-- **Switch Company** — back to Your companies (if your role can create companies)
+- **Availability** — times you can't work, and time-off requests. A number next to it means requests are waiting for you to approve
+- **Shift Swap** and **Employee loans**
+- **Settings** — hours, roles, teams, and other company setup
+- **Switch company** — back to Your companies (if your role can create companies)
+- **My account** and **Log out**
 
 When you are not inside a company (on Your companies or My account), the menu lists the companies you can open.
 
@@ -51,6 +52,16 @@ The Schedmaker logo always takes you back to Your companies.
 - Update your name, email, or phone.
 - Change your password. This signs other devices out.
 - Turn on **Two-step sign-in**. Scan the key into an authenticator app (Google Authenticator, 1Password, Microsoft Authenticator and others), type the code it shows, and save the ten recovery codes somewhere safe. Schedmaker shows them only once. To turn two-step sign-in off or get new recovery codes, you need your password and a current code.
+- **Phone notifications**: get a notification on this phone or computer when a schedule is posted, a shift swap changes, a shift is up for grabs, or a time-off request is decided. Turn it on separately on each device. On iPhone, add Schedmaker to your home screen first (Share, then **Add to Home Screen**) and open it from there.
 - **Calendar link**: create a private link that puts your published shifts in Google Calendar, Apple Calendar, or Outlook. Schedmaker shows the link only once, so copy it into your calendar app right away. Anyone who has the link can see your published shifts. If it leaks, create a new link; the old one stops working at once.
 
 You cannot change your own role from this page. A manager with the right permission does that on the Employees page.
+
+## Use it like an app on your phone
+
+Schedmaker can sit on your home screen and open full screen, like an app from a store.
+
+- **iPhone**: open Schedmaker in Safari, tap **Share**, then **Add to Home Screen**.
+- **Android**: open it in Chrome, tap the three dots, then **Install app** or **Add to Home screen**.
+
+Then turn on **Phone notifications** in My account. If the button says notifications aren't set up, the server is missing its notification keys; whoever runs your Schedmaker site sets them up as described in the README under **Phone notifications (VAPID keys)**.

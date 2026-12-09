@@ -36,7 +36,8 @@ export function AccountSettings({
   const [photoUrl, setPhotoUrl] = useState(saved?.photoUrl ?? user.photoUrl);
 
   return (
-    <div className="mx-auto max-w-xl space-y-8">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="space-y-6">
       <form
         className="space-y-3 rounded-lg border border-border bg-white p-5"
         onSubmit={async (event) => {
@@ -53,7 +54,7 @@ export function AccountSettings({
           setAccountOk(true);
         }}
       >
-        <h1 className="text-lg font-semibold">Account</h1>
+        <h2 className="text-lg font-semibold">Profile</h2>
         <div>
           <Label htmlFor="name">Name</Label>
           <Input id="name" value={user.name} disabled />
@@ -116,8 +117,9 @@ export function AccountSettings({
         {passwordOk ? <p className="text-sm text-teal-dark">Password updated.</p> : null}
         <Button type="submit">Update password</Button>
       </form>
+      </div>
 
-      {children}
+      <div className="space-y-6">{children}</div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { LoanBoardRow } from "@/lib/loan-board";
 import { CompanyChecklist } from "@/components/employees/employee-manager";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 
 export function LoanBoard({
   rows,
@@ -34,10 +35,10 @@ export function LoanBoard({
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-ink">Employee loans</h1>
-      <p className="text-sm text-muted">
-        People who are currently loaned out from a store you can administer.
-      </p>
+      <PageHeader
+        title="Employee loans"
+        description="People who are currently loaned out from a store you can administer."
+      />
       <FieldError message={error} />
       {rows.length === 0 ? (
         <p className="rounded-lg border border-border bg-white p-6 text-muted">

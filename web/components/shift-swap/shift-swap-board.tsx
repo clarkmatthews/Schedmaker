@@ -10,6 +10,7 @@ import {
   withdrawOfferAction,
 } from "@/lib/actions/shift-swaps";
 import type { ApprovalCard, OfferCard } from "@/lib/shift-swap";
+import { PageHeader } from "@/components/ui/page-header";
 
 type BoardProps = {
   companyId: string;
@@ -88,13 +89,11 @@ export function ShiftSwapBoard({
   unclaimedOffers,
 }: BoardProps) {
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-6 py-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-ink">Shift Swap</h1>
-        <p className="mt-1 text-sm text-muted">
-          {companyName}. A shift stays with its current owner until a manager approves the request.
-        </p>
-      </div>
+    <div className="max-w-3xl space-y-8">
+      <PageHeader
+        title="Shift Swap"
+        description={`${companyName}. A shift stays with its current owner until a manager approves the request.`}
+      />
 
       {canReview ? (
         <section className="space-y-3">
