@@ -1,6 +1,8 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { userFacingMessage } from "@/lib/user-error";
 import { ActionError, assertTeamInCompany, requirePermission } from "@/lib/permissions";
@@ -10,6 +12,8 @@ import {
   notifyShiftUpdated,
   validateShiftTimes,
   assertNoUserOverlap,
+  lockPeopleSchedules,
+  MAX_SHIFT_MS,
   overlapShiftError,
 } from "@/lib/shifts";
 import { notifyNewShifts, notifyRemovedShifts } from "@/lib/notifications";
@@ -110,6 +114,31 @@ async function assertResponsibilities(
     if (row.archived && !allowedArchived.has(row.id)) {
       throw new Error("That responsibility is archived.");
     }
+  }
+}
+
+/** Runs after the response has gone out; failures are logged, never shown. */
+function inBackground(label: string, work: () => Promise<unknown>) {
+  after(async () => {
+    try {
+      await work();
+    } catch (error) {
+      console.error(`[shifts] ${label} failed`, error);
+    }
+  });
+}
+
+async function eachInBatches<T>(items: T[], size: number, fn: (item: T) => Promise<unknown>) {
+  for (let index = 0; index < items.length; index += size) {
+    await Promise.all(
+      items.slice(index, index + size).map(async (item) => {
+        try {
+          await fn(item);
+        } catch (error) {
+          console.error("[shifts] notice failed", error);
+        }
+      }),
+    );
   }
 }
 
@@ -368,7 +397,7 @@ export async function createShiftsAction(
         const { start, stop } = datesFromSlots(day, startSlot, stopSlot, timezone);
         validateShiftTimes(start, stop);
         assertShiftWithinHours(template, start, stop, timezone);
-        await assertNoUserOverlap({ userId, start, stop, companyId });
+        await assertNoUserOverlap({ userId, start, stop, companyId, db: tx });
         const breaks = normalizeBreaks(start, stop, breakInputs);
         const shift = await tx.shift.create({
           data: {
@@ -436,6 +465,7 @@ export async function updateShiftAction(
     await assertResponsibilities(companyId, nextResponsibilityIds, assignedIds);
 
     const next = await prisma.$transaction(async (tx) => {
+      await assertNoUserOverlap({ userId, start, stop, excludeShiftId: shiftId, companyId, db: tx });
       await tx.shiftBreak.deleteMany({ where: { shiftId } });
       await tx.shiftResponsibility.deleteMany({ where: { shiftId } });
       return tx.shift.update({
@@ -505,7 +535,9 @@ export async function placeShiftAction(
     const origResponsibilityIds = orig.responsibilities.map((row) => row.responsibilityId);
 
     if (copy) {
-      const created = await prisma.shift.create({
+      const created = await prisma.$transaction(async (tx) => {
+        await assertNoUserOverlap({ userId, start, stop, companyId, db: tx });
+        return tx.shift.create({
         data: {
           teamId,
           jobId,
@@ -516,10 +548,12 @@ export async function placeShiftAction(
           breaks: { create: breaks.map(({ start: bStart, stop: bStop }) => ({ start: bStart, stop: bStop })) },
           responsibilities: { create: responsibilityCreates(origResponsibilityIds) },
         },
+        });
       });
       await notifyShiftCreated(created);
     } else {
       const next = await prisma.$transaction(async (tx) => {
+        await assertNoUserOverlap({ userId, start, stop, excludeShiftId: shiftId, companyId, db: tx });
         await tx.shiftBreak.deleteMany({ where: { shiftId } });
         return tx.shift.update({
           where: { id: shiftId },
@@ -585,7 +619,7 @@ export async function copyShiftAction(
         const { start, stop } = datesFromSlots(day, startSlot, stopSlot, timezone);
         validateShiftTimes(start, stop);
         assertShiftWithinHours(template, start, stop, timezone);
-        await assertNoUserOverlap({ userId: orig.userId, start, stop, companyId });
+        await assertNoUserOverlap({ userId: orig.userId, start, stop, companyId, db: tx });
         const breaks = normalizeBreaks(start, stop, relativeBreaks);
         shifts.push(
           await tx.shift.create({
@@ -763,49 +797,71 @@ export async function copyLastPeriodAction(
     for (const copy of copies) {
       validateShiftTimes(copy.start, copy.stop);
       assertShiftWithinHours(template, copy.start, copy.stop, timezone);
-      await assertResponsibilities(companyId, copy.responsibilityIds, copy.responsibilityIds);
     }
+    const allResponsibilityIds = [...new Set(copies.flatMap((copy) => copy.responsibilityIds))];
+    await assertResponsibilities(companyId, allResponsibilityIds, allResponsibilityIds);
 
+    const rows = copies.map((copy) => ({ ...copy, id: randomUUID() }));
+    const assignedIds = [...new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])))];
+
+    // A handful of statements, whatever the size of the week, so the
+    // transaction (and its locks on this team's week) stays short.
     await prisma.$transaction(async (tx) => {
+      await lockPeopleSchedules(tx, assignedIds);
       await tx.shift.deleteMany({
         where: { teamId, start: { gte: targetStart, lt: targetEnd } },
       });
-      for (const copy of copies) {
-        if (copy.userId) {
-          const conflict = await tx.shift.findFirst({
-            where: {
-              userId: copy.userId,
-              start: { lt: copy.stop },
-              stop: { gt: copy.start },
-            },
-            select: {
-              team: { select: { companyId: true, company: { select: { name: true } } } },
-            },
-          });
-          if (conflict) {
-            throw new Error(
-              overlapShiftError(
-                conflict.team.company.name,
-                conflict.team.companyId === companyId,
-              ),
-            );
-          }
-        }
-        await tx.shift.create({
-          data: {
-            teamId,
-            userId: copy.userId,
-            jobId: copy.jobId,
-            published: copy.published,
-            start: copy.start,
-            stop: copy.stop,
-            breaks: {
-              create: copy.breaks.map((item) => ({ start: item.start, stop: item.stop })),
-            },
-            responsibilities: { create: responsibilityCreates(copy.responsibilityIds) },
+      if (assignedIds.length) {
+        const existing = await tx.shift.findMany({
+          where: {
+            userId: { in: assignedIds },
+            start: { lt: new Date(targetEnd.getTime() + MAX_SHIFT_MS), gt: new Date(targetStart.getTime() - 2 * MAX_SHIFT_MS) },
+          },
+          select: {
+            userId: true,
+            start: true,
+            stop: true,
+            team: { select: { companyId: true, company: { select: { name: true } } } },
           },
         });
+        const placed: { userId: string; start: Date; stop: Date; companyId: string; companyName: string | null }[] =
+          existing.map((shift) => ({
+            userId: shift.userId!,
+            start: shift.start,
+            stop: shift.stop,
+            companyId: shift.team.companyId,
+            companyName: shift.team.company.name,
+          }));
+        for (const row of rows) {
+          if (!row.userId) continue;
+          const conflict = placed.find(
+            (other) => other.userId === row.userId && other.start < row.stop && other.stop > row.start,
+          );
+          if (conflict) {
+            throw new Error(overlapShiftError(conflict.companyName, conflict.companyId === companyId));
+          }
+          placed.push({ userId: row.userId, start: row.start, stop: row.stop, companyId, companyName: null });
+        }
       }
+      await tx.shift.createMany({
+        data: rows.map((row) => ({
+          id: row.id,
+          teamId,
+          userId: row.userId,
+          jobId: row.jobId,
+          published: row.published,
+          start: row.start,
+          stop: row.stop,
+        })),
+      });
+      const breaks = rows.flatMap((row) =>
+        row.breaks.map((item) => ({ shiftId: row.id, start: item.start, stop: item.stop })),
+      );
+      if (breaks.length) await tx.shiftBreak.createMany({ data: breaks });
+      const duties = rows.flatMap((row) =>
+        row.responsibilityIds.map((responsibilityId) => ({ shiftId: row.id, responsibilityId })),
+      );
+      if (duties.length) await tx.shiftResponsibility.createMany({ data: duties, skipDuplicates: true });
     });
 
     const now = new Date();
@@ -825,12 +881,10 @@ export async function copyLastPeriodAction(
         addedByUser.set(shift.userId, list);
       }
     }
-    for (const [userId, shifts] of removedByUser) {
-      await notifyRemovedShifts(userId, shifts);
-    }
-    for (const [userId, shifts] of addedByUser) {
-      await notifyNewShifts(userId, shifts);
-    }
+    inBackground("copy notices", async () => {
+      await eachInBatches([...removedByUser], 4, ([userId, shifts]) => notifyRemovedShifts(userId, shifts));
+      await eachInBatches([...addedByUser], 4, ([userId, shifts]) => notifyNewShifts(userId, shifts));
+    });
 
     revalidateScheduling(companyId, teamId);
     return { ok: true as const, count: copies.length };
@@ -923,19 +977,23 @@ export async function bulkPublishShiftsAction(
       });
     }
 
-    for (const [userId, userShifts] of notifs) {
-      if (published) {
-        await notifyNewShifts(userId, userShifts);
-        await notifyPublishedSchedule({
-          companyId,
-          teamId,
-          userId,
-          rangeStart: start,
-        });
-      } else {
-        await notifyRemovedShifts(userId, userShifts);
-      }
-    }
+    // Emails and texts (with a schedule image each) go out after the
+    // response, a few people at a time, so publishing doesn't wait on them.
+    inBackground("publish notices", () =>
+      eachInBatches([...notifs], 4, async ([userId, userShifts]) => {
+        if (published) {
+          await notifyNewShifts(userId, userShifts);
+          await notifyPublishedSchedule({
+            companyId,
+            teamId,
+            userId,
+            rangeStart: start,
+          });
+        } else {
+          await notifyRemovedShifts(userId, userShifts);
+        }
+      }),
+    );
     if (published && notifs.size) {
       await Promise.all(
         [...notifs].map(([userId, userShifts]) =>

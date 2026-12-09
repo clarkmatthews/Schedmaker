@@ -25,8 +25,10 @@ export async function GET(request: Request) {
   const dayAgo = subDays(now, 1);
   const monthAgo = subDays(now, 30);
 
+  // Separate statements, not one transaction: each delete is independent,
+  // and short statements don't hold locks while the others run.
   const [codes, tokens, agentLogs, rateLimits, emailTokens, mmsShares, clients] =
-    await prisma.$transaction([
+    await Promise.all([
       prisma.oAuthCode.deleteMany({
         where: { OR: [{ expiresAt: { lt: dayAgo } }, { usedAt: { lt: dayAgo } }] },
       }),

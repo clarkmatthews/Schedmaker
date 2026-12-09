@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
   notifyChangedShift,
@@ -34,20 +35,52 @@ export function overlapShiftError(companyName: string | null, sameCompany: boole
   return "This employee already has a shift during that time.";
 }
 
+type Db = Prisma.TransactionClient | typeof prisma;
+
+/**
+ * Makes other transactions that book these people wait until this one ends,
+ * so two managers can't give one person overlapping shifts at the same moment.
+ * Held until the transaction commits or rolls back. Ids are sorted so two
+ * transactions locking the same people can't deadlock.
+ */
+export async function lockPeopleSchedules(tx: Prisma.TransactionClient, userIds: (string | null | undefined)[]) {
+  const ids = [...new Set(userIds.filter((id): id is string => Boolean(id)))].sort();
+  for (const id of ids) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"shift-user:" + id}, 0))`;
+  }
+}
+
+/**
+ * Overlapping shifts start before `stop` and no earlier than one maximum shift
+ * length before `start`, so both ends of the [userId, start] index are used.
+ */
+export function overlapWhere(userId: string, start: Date, stop: Date) {
+  return {
+    userId,
+    start: { lt: stop, gt: new Date(start.getTime() - MAX_SHIFT_MS) },
+    stop: { gt: start },
+  };
+}
+
+/**
+ * Pass `db` (a transaction) to check inside it; the person is then locked
+ * until that transaction ends.
+ */
 export async function assertNoUserOverlap(params: {
   userId: string | null;
   start: Date;
   stop: Date;
   excludeShiftId?: string;
   companyId?: string;
+  db?: Prisma.TransactionClient;
 }) {
   if (!params.userId) return;
-  const conflict = await prisma.shift.findFirst({
+  const db: Db = params.db ?? prisma;
+  if (params.db) await lockPeopleSchedules(params.db, [params.userId]);
+  const conflict = await db.shift.findFirst({
     where: {
-      userId: params.userId,
+      ...overlapWhere(params.userId, params.start, params.stop),
       ...(params.excludeShiftId ? { id: { not: params.excludeShiftId } } : {}),
-      start: { lt: params.stop },
-      stop: { gt: params.start },
     },
     select: {
       team: { select: { companyId: true, company: { select: { name: true } } } },
